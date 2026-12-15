@@ -129,9 +129,11 @@ namespace MaschinenDataein.Controllers
                 kachel.ZustandSeit = zustand.Timestamp;
             }
 
-            if (stoerung != null)
+            // Code 0 der Steuerung heißt "keine" – das ist keine Störung und wird nicht angezeigt
+            var echteStoerung = stoerung != null && !IstKeineStoerung(stoerung.Stoerungsmeldung?.Meldung);
+            if (echteStoerung)
             {
-                kachel.LetzteStoerung = stoerung.Stoerungsmeldung?.Meldung;
+                kachel.LetzteStoerung = LeerZuNull(stoerung!.Stoerungsmeldung?.Meldung) ?? "Störung";
                 kachel.LetzteStoerungZeit = stoerung.Timestamp;
             }
 
@@ -147,7 +149,9 @@ namespace MaschinenDataein.Controllers
             kachel.Stand = new DateTime?[] { leistung?.Timestamp, alarm?.Timestamp, zustand?.Timestamp, stoerung?.Timestamp, temperatur?.Timestamp }
                 .Where(t => t.HasValue).Max();
 
-            BestimmeStatus(kachel, alarm, stoerung);
+            kachel.Veraltet = kachel.Stand.HasValue && kachel.Stand.Value < DateTime.Now.AddMinutes(-MaschinenKachel.VeraltetNachMinuten);
+
+            BestimmeStatus(kachel, alarm, echteStoerung ? stoerung : null);
             return kachel;
         }
 
@@ -195,8 +199,35 @@ namespace MaschinenDataein.Controllers
                 return;
             }
 
+            // Zustandsmeldungen mit "!" sind Aufforderungen an den Bediener (z. B. "Bitte Reset-Taste betätigen!")
+            var zustand = LeerZuNull(k.Zustand);
+            if (zustand != null && zustand.EndsWith('!'))
+            {
+                k.Status = KachelStatus.Warnung;
+                k.StatusText = zustand;
+                return;
+            }
+
+            if (k.Stufe1 == KachelStatus.Kritisch || k.Stufe2 == KachelStatus.Kritisch ||
+                k.Stufe1 == KachelStatus.Warnung || k.Stufe2 == KachelStatus.Warnung)
+            {
+                k.Status = KachelStatus.Warnung;
+                k.StatusText = "Temperaturabweichung";
+                return;
+            }
+
             k.Status = KachelStatus.Gut;
-            k.StatusText = LeerZuNull(k.Zustand) ?? "In Betrieb";
+            k.StatusText = zustand ?? "In Betrieb";
+        }
+
+        /// <summary>Störungsmeldung "keine" (Code 0) bedeutet: es liegt keine Störung vor.</summary>
+        private static bool IstKeineStoerung(string? meldung)
+        {
+            var text = LeerZuNull(meldung);
+            return text is null
+                || text.Equals("keine", StringComparison.OrdinalIgnoreCase)
+                || text.Equals("keine Störung", StringComparison.OrdinalIgnoreCase)
+                || text == "0";
         }
 
         // ─────────────────────────────────────────────────────────────────────
@@ -235,7 +266,7 @@ namespace MaschinenDataein.Controllers
                     .Distinct())
             }));
 
-            liste.AddRange(stoerungen.Select(s => new Ereignis
+            liste.AddRange(stoerungen.Where(s => !IstKeineStoerung(s.Stoerungsmeldung?.Meldung)).Select(s => new Ereignis
             {
                 Zeit = s.Timestamp,
                 Maschine = s.Maschine?.Bezeichnung ?? $"Maschine {s.MaschinenId}",

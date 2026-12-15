@@ -10,7 +10,7 @@
     var analyse = ViewBag.Analyse as AnalyseModel ?? new AnalyseModel();
 }
 
-<h1><i class="bi bi-exclamation-triangle"></i> Störung</h1>
+<h1>Störungen</h1>
 
 @await Html.PartialAsync("_PartialFilter")
 @await Html.PartialAsync("_Reiter", "stoerung")
@@ -43,7 +43,7 @@
                                         @item.Timestamp.ToString("dd.MM.yyyy")<span class="zeit-uhr">@item.Timestamp.ToString("HH:mm:ss")</span>
                                     </td>
                                     <td>@(item.Maschine?.Bezeichnung ?? "–")</td>
-                                    <td><span class="status-marke ernst"><i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>@(item.Stoerungsmeldung?.Meldung ?? "–")</span></td>
+                                    <td><span class="status-marke ernst">@(item.Stoerungsmeldung?.Meldung ?? "–")</span></td>
                                 </tr>
                             }
                         </tbody>

@@ -1,11 +1,8 @@
-﻿@* Views/Shared/_Layout.cshtml *@
+@* Views/Shared/_Layout.cshtml *@
 @{
     var aktiverController = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
 
-    // Menüpunkt hervorheben, wenn er zur aktuellen Seite gehört
-    string Aktiv(string controller) =>
-        string.Equals(aktiverController, controller, StringComparison.OrdinalIgnoreCase) ? "active" : "";
-
+    // Menüpunkt der aktuellen Seite: aria-current="page" (die Hervorhebung hängt in site.css daran)
     string AriaAktiv(string controller) =>
         string.Equals(aktiverController, controller, StringComparison.OrdinalIgnoreCase) ? "page" : "false";
 }
@@ -14,9 +11,9 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>@(ViewData["Title"] ?? "Übersicht") – MaschinenDataein</title>
+    <title>@(ViewData["Title"] ?? "Übersicht") · Maschinendaten</title>
 
-    <meta name="theme-color" content="#0d2440" />
+    <meta name="theme-color" content="#fbfbf9" />
 
     @* Hell/Dunkel vor dem ersten Zeichnen setzen (kein Aufblitzen) und Farb-Helfer für Diagramme *@
     <script>
@@ -48,63 +45,65 @@
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" />
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     @* Diagramme: einmal zentral laden (Analyse-Reiter, Leistung, Temperatur, Häufigkeit) *@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+    <script>
+        // Diagramme in derselben Schrift wie die Seite
+        if (window.Chart) {
+            Chart.defaults.font.family = '"IBM Plex Sans", "Segoe UI", sans-serif';
+            Chart.defaults.font.size = 12;
+        }
+    </script>
 
     @await RenderSectionAsync("Styles", required: false)
 </head>
 <body>
     <div id="ladebalken" aria-hidden="true"></div>
 
-    <nav class="navbar navbar-expand-xl navbar-dark navbar-md sticky-top">
-        <div class="container-fluid px-lg-4">
-            <a class="navbar-brand d-flex align-items-center gap-2" asp-controller="Home" asp-action="Index">
-                <i class="bi bi-cpu" aria-hidden="true"></i>
-                <span>MaschinenDataein</span>
+    <header class="kopf">
+        <div class="kopf-innen">
+            <a class="marke" asp-controller="Home" asp-action="Index">
+                <span>
+                    <span class="marke-name">Maschinendaten</span>
+                    <span class="marke-ort">Werk Rostock · VARIOVAC</span>
+                </span>
             </a>
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav"
-                    aria-controls="navbarNav" aria-expanded="false" aria-label="Navigation umschalten">
-                <span class="navbar-toggler-icon"></span>
-            </button>
-            <div class="collapse navbar-collapse" id="navbarNav">
-                <ul class="navbar-nav ms-xl-3 gap-xl-1">
-                    <li class="nav-item"><a class="nav-link @Aktiv("Home")" aria-current="@AriaAktiv("Home")" asp-controller="Home" asp-action="Index"><i class="bi bi-speedometer2"></i> Übersicht</a></li>
-                    <li class="nav-item"><a class="nav-link @Aktiv("Leistungsdaten")" aria-current="@AriaAktiv("Leistungsdaten")" asp-controller="LeistungsDaten" asp-action="Index"><i class="bi bi-graph-up-arrow"></i> Leistung</a></li>
-                    <li class="nav-item"><a class="nav-link @Aktiv("AbzugsDaten")" aria-current="@AriaAktiv("AbzugsDaten")" asp-controller="Abzugsdaten" asp-action="Index"><i class="bi bi-arrows-expand"></i> Abzug</a></li>
-                    <li class="nav-item"><a class="nav-link @Aktiv("TemperaturDaten")" aria-current="@AriaAktiv("TemperaturDaten")" asp-controller="TemperaturDaten" asp-action="Index"><i class="bi bi-thermometer-half"></i> Temperatur</a></li>
-                    <li class="nav-item"><a class="nav-link @Aktiv("Alarmdaten")" aria-current="@AriaAktiv("Alarmdaten")" asp-controller="AlarmDaten" asp-action="Index"><i class="bi bi-bell"></i> Alarm</a></li>
-                    <li class="nav-item"><a class="nav-link @Aktiv("ZustandsDaten")" aria-current="@AriaAktiv("ZustandsDaten")" asp-controller="ZustandsDaten" asp-action="Index"><i class="bi bi-activity"></i> Zustand</a></li>
-                    <li class="nav-item"><a class="nav-link @Aktiv("StoerungsDaten")" aria-current="@AriaAktiv("StoerungsDaten")" asp-controller="StoerungsDaten" asp-action="Index"><i class="bi bi-exclamation-triangle"></i> Störung</a></li>
-                    <li class="nav-item"><a class="nav-link @Aktiv("Haeufigkeit")" aria-current="@AriaAktiv("Haeufigkeit")" asp-controller="Haeufigkeit" asp-action="Index"><i class="bi bi-bar-chart"></i> Häufige Meldungen</a></li>
-                    <li class="nav-item"><a class="nav-link @Aktiv("Planung")" aria-current="@AriaAktiv("Planung")" asp-controller="Planung" asp-action="Index"><i class="bi bi-calendar-check"></i> Planung</a></li>
+            <button type="button" class="menue-knopf" id="menueKnopf" aria-controls="hauptnav" aria-expanded="false">Menü</button>
+            <nav class="hauptnav" id="hauptnav" aria-label="Hauptnavigation">
+                <ul>
+                    <li><a aria-current="@AriaAktiv("Home")" asp-controller="Home" asp-action="Index">Übersicht</a></li>
+                    <li><a aria-current="@AriaAktiv("Leistungsdaten")" asp-controller="LeistungsDaten" asp-action="Index">Leistung</a></li>
+                    <li><a aria-current="@AriaAktiv("AbzugsDaten")" asp-controller="Abzugsdaten" asp-action="Index">Abzug</a></li>
+                    <li><a aria-current="@AriaAktiv("TemperaturDaten")" asp-controller="TemperaturDaten" asp-action="Index">Temperatur</a></li>
+                    <li><a aria-current="@AriaAktiv("Alarmdaten")" asp-controller="AlarmDaten" asp-action="Index">Alarme</a></li>
+                    <li><a aria-current="@AriaAktiv("ZustandsDaten")" asp-controller="ZustandsDaten" asp-action="Index">Zustände</a></li>
+                    <li><a aria-current="@AriaAktiv("StoerungsDaten")" asp-controller="StoerungsDaten" asp-action="Index">Störungen</a></li>
+                    <li><a aria-current="@AriaAktiv("Haeufigkeit")" asp-controller="Haeufigkeit" asp-action="Index">Häufigkeit</a></li>
+                    <li><a aria-current="@AriaAktiv("Planung")" asp-controller="Planung" asp-action="Index">Planung</a></li>
                 </ul>
-                <div class="ms-xl-auto py-2 py-xl-0">
-                    <button type="button" class="thema-knopf" id="themaKnopf" aria-label="Hell/Dunkel umschalten" title="Hell/Dunkel umschalten">
-                        <i class="bi bi-moon-stars" aria-hidden="true"></i>
-                    </button>
-                </div>
+            </nav>
+            <div class="kopf-werkzeuge">
+                <button type="button" class="thema-knopf" id="themaKnopf" aria-label="Hell- oder Dunkelmodus umschalten">Dunkel</button>
             </div>
         </div>
-    </nav>
+    </header>
 
-    <main class="container-fluid px-lg-4 py-3">
+    <main class="container-fluid px-lg-4 py-4">
         @RenderBody()
     </main>
 
     <footer class="fuss no-print">
-        <div class="container-fluid px-lg-4 d-flex flex-wrap justify-content-between gap-2">
-            <span>&copy; @DateTime.Now.Year MaschinenDataein</span>
-            <span class="text-white-50 tastatur-tipp">Tipp: Mit <kbd>←</kbd> <kbd>→</kbd> blättern Sie durch die Seiten</span>
+        <div class="fuss-innen">
+            <span class="fuss-quelle">S7 → OPC DA (Softing dataFEED) → PostgreSQL → ASP.NET Core</span>
+            <span>Masterarbeit M. Bikineh, Universität Rostock · @DateTime.Now.Year</span>
+            <span class="tastatur-tipp">Seiten blättern mit <kbd>←</kbd> <kbd>→</kbd></span>
         </div>
     </footer>
 
-    <button type="button" id="nachOben" class="btn btn-primary no-print" aria-label="Nach oben">
-        <i class="bi bi-arrow-up" aria-hidden="true"></i>
-    </button>
+    <button type="button" id="nachOben" class="btn btn-outline-secondary no-print">Nach oben</button>
 
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>

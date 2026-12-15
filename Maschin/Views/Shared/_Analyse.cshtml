@@ -21,17 +21,13 @@ else
     });
 
     <section class="analyse" data-analyse>
-        <p class="analyse-zeitraum"><i class="bi bi-calendar3" aria-hidden="true"></i> Zeitraum: <strong>@Model.Zeitraum</strong></p>
+        <p class="analyse-zeitraum">Zeitraum: <strong>@Model.Zeitraum</strong></p>
 
         <div class="kennzahl-reihe">
             @foreach (var k in Model.Kennzahlen)
             {
                 <div class="kennzahl">
                     <span class="kennzahl-titel">
-                        @if (k.Icon != null)
-                        {
-                            <i class="bi @k.Icon" aria-hidden="true"></i>
-                        }
                         @k.Titel
                     </span>
                     <strong class="kennzahl-wert" title="@k.Wert">@k.Wert</strong>

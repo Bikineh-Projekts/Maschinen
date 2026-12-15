@@ -47,6 +47,32 @@ namespace MaschinenDataein.Models.ModelView
         public decimal? Ist2 { get; set; }
         public decimal? Soll2 { get; set; }
 
+        /// <summary>Ab dieser Abweichung (Kelvin) gilt eine Temperatur als auffällig.</summary>
+        public const decimal ToleranzWarnungK = 5m;
+        /// <summary>Ab dieser Abweichung (Kelvin) gilt eine Temperatur als kritisch.</summary>
+        public const decimal ToleranzKritischK = 15m;
+        /// <summary>Ältere Daten gelten nicht mehr als aktuell.</summary>
+        public const int VeraltetNachMinuten = 30;
+
+        /// <summary>Neuester Datensatz ist älter als <see cref="VeraltetNachMinuten"/>.</summary>
+        public bool Veraltet { get; set; }
+
+        /// <summary>Ist minus Soll in Kelvin (Unterfolie / Oberfolie).</summary>
+        public decimal? Abweichung1 => Ist1.HasValue && Soll1.HasValue ? Ist1.Value - Soll1.Value : null;
+        public decimal? Abweichung2 => Ist2.HasValue && Soll2.HasValue ? Ist2.Value - Soll2.Value : null;
+
+        public KachelStatus Stufe1 => Bewerte(Abweichung1);
+        public KachelStatus Stufe2 => Bewerte(Abweichung2);
+
+        public static KachelStatus Bewerte(decimal? abweichung)
+        {
+            if (abweichung is null) return KachelStatus.Unbekannt;
+            var betrag = Math.Abs(abweichung.Value);
+            if (betrag >= ToleranzKritischK) return KachelStatus.Kritisch;
+            if (betrag >= ToleranzWarnungK) return KachelStatus.Warnung;
+            return KachelStatus.Gut;
+        }
+
         /// <summary>Anteil der Soll-Menge in Prozent (nur mit Planung).</summary>
         public int? SollProzent => SollMenge is > 0 ? (int)Math.Round(Packungen * 100.0 / SollMenge.Value) : null;
     }

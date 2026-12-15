@@ -142,11 +142,21 @@
 
     function istDunkel() { return html.getAttribute('data-bs-theme') === 'dark'; }
 
+    // Beschriftung nennt das Ziel: im hellen Modus "Dunkel", im dunklen "Hell"
     function symbolSetzen() {
         if (!knopf) return;
-        const i = knopf.querySelector('i');
-        if (i) i.className = istDunkel() ? 'bi bi-sun' : 'bi bi-moon-stars';
+        knopf.textContent = istDunkel() ? 'Hell' : 'Dunkel';
         knopf.setAttribute('aria-pressed', istDunkel() ? 'true' : 'false');
+    }
+
+    // Menü auf schmalen Bildschirmen
+    const menueKnopf = document.getElementById('menueKnopf');
+    const hauptnav = document.getElementById('hauptnav');
+    if (menueKnopf && hauptnav) {
+        menueKnopf.addEventListener('click', function () {
+            const offen = hauptnav.classList.toggle('offen');
+            menueKnopf.setAttribute('aria-expanded', offen ? 'true' : 'false');
+        });
     }
 
     symbolSetzen();

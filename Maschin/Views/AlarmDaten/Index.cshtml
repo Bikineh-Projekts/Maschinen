@@ -11,7 +11,7 @@
     var analyse = ViewBag.Analyse as AnalyseModel ?? new AnalyseModel();
 }
 
-<h1><i class="bi bi-bell"></i> Alarm</h1>
+<h1>Alarme</h1>
 
 @await Html.PartialAsync("_PartialFilter")
 @await Html.PartialAsync("_Reiter", "alarm")
@@ -52,7 +52,7 @@
                                     <td>
                                         @foreach (var meldung in aktiveMeldungen)
                                         {
-                                            <span class="status-marke kritisch"><i class="bi bi-exclamation-octagon-fill" aria-hidden="true"></i>@meldung</span>
+                                            <span class="status-marke kritisch">@meldung</span>
                                         }
                                     </td>
                                 </tr>

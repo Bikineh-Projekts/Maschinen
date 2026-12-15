@@ -2,28 +2,34 @@
 @model DashboardModelView
 @{
     Layout = "~/Views/Shared/_Layout.cshtml";
-    ViewData["Title"] = "Maschinen";
+    ViewData["Title"] = "Übersicht";
     var de = System.Globalization.CultureInfo.GetCultureInfo("de-DE");
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
     var jetzt = DateTime.Now;
 
     string Klasse(KachelStatus s) => s switch
     {
-        KachelStatus.Gut => "gut",
         KachelStatus.Warnung => "warnung",
         KachelStatus.Kritisch => "kritisch",
-        _ => "unbekannt"
+        KachelStatus.Unbekannt => "unbekannt",
+        _ => "gut"
     };
 
-    string Symbol(KachelStatus s) => s switch
+    // Temperaturstufe nur dann als Klasse, wenn sie auffällig ist (Normalbetrieb bleibt grau)
+    string Auffaellig(KachelStatus s) => s is KachelStatus.Warnung or KachelStatus.Kritisch ? Klasse(s) : "";
+
+    // "seit 3 Std." / "seit 663 Tagen" – für veraltete Daten
+    string Seit(DateTime? zeit)
     {
-        KachelStatus.Gut => "bi-check-circle-fill",
-        KachelStatus.Warnung => "bi-exclamation-triangle-fill",
-        KachelStatus.Kritisch => "bi-exclamation-octagon-fill",
-        _ => "bi-question-circle"
-    };
+        if (zeit is null) return "";
+        var d = jetzt - zeit.Value;
+        if (d.TotalHours < 1) return $"seit {(int)d.TotalMinutes} Min.";
+        if (d.TotalHours < 24) return $"seit {(int)d.TotalHours} Std.";
+        var tage = (int)d.TotalDays;
+        return tage == 1 ? "seit 1 Tag" : $"seit {tage.ToString("N0", de)} Tagen";
+    }
 
-    // "vor 5 Min." / "vor 3 Std." / "vor 2 Tagen" – zeigt sofort, ob Daten aktuell sind
-    string Vor(DateTime? zeit)
+    string Dauer(DateTime? zeit)
     {
         if (zeit is null) return "";
         var d = jetzt - zeit.Value;
@@ -31,30 +37,36 @@
         if (d.TotalMinutes < 60) return $"vor {(int)d.TotalMinutes} Min.";
         if (d.TotalHours < 24) return $"vor {(int)d.TotalHours} Std.";
         var tage = (int)d.TotalDays;
-        return tage == 1 ? "vor 1 Tag" : $"vor {tage:N0} Tagen";
+        return tage == 1 ? "vor 1 Tag" : $"vor {tage.ToString("N0", de)} Tagen";
     }
 
     string Grad(decimal? wert) => wert is null ? "–" : wert.Value.ToString("0.0", de) + " °C";
+    string Kelvin(decimal? wert) => wert is null ? "" : (wert.Value > 0 ? "+" : wert.Value < 0 ? "−" : "±") + Math.Abs(wert.Value).ToString("0.0", de) + " K";
+
+    // Position (0–100 %) auf einer Skala Soll ± 30 K
+    const decimal Spanne = 30m;
+    string Pos(decimal wert, decimal soll) =>
+        Math.Clamp((wert - (soll - Spanne)) / (2 * Spanne) * 100m, 0m, 100m).ToString("0.##", inv) + "%";
 
     int anzahlKritisch = Model.Kacheln.Count(k => k.Status == KachelStatus.Kritisch);
     int anzahlWarnung = Model.Kacheln.Count(k => k.Status == KachelStatus.Warnung);
-    int anzahlGut = Model.Kacheln.Count(k => k.Status == KachelStatus.Gut);
+    int anzahlVeraltet = Model.Kacheln.Count(k => k.Veraltet || k.Stand is null);
 }
 
 <div class="kopfzeile">
     <div>
-        <h1><i class="bi bi-grid-3x2-gap"></i> Maschinen</h1>
-        <p class="kopfzeile-info">Aktualisiert sich jede Minute · zuletzt @jetzt.ToString("HH:mm", de) Uhr</p>
+        <h1>Übersicht</h1>
+        <p class="kopfzeile-info">Neuester Datensatz je Maschine · Seite lädt jede Minute neu, zuletzt <time datetime="@jetzt.ToString("s")">@jetzt.ToString("HH:mm", de)</time> Uhr</p>
     </div>
     <form asp-action="Index" asp-controller="Home" method="post" class="no-print">
         @Html.AntiForgeryToken()
-        <button id="reload" type="submit" class="btn btn-outline-primary"><i class="bi bi-arrow-clockwise"></i> Aktualisieren</button>
+        <button id="reload" type="submit" class="btn btn-outline-secondary">Jetzt aktualisieren</button>
     </form>
 </div>
 
 @if (ViewBag.Fehler is string fehler)
 {
-    <div class="alert alert-danger"><i class="bi bi-exclamation-octagon-fill me-2"></i>@fehler</div>
+    <div class="alert alert-danger">@fehler</div>
 }
 
 @if (Model.Kacheln.Count == 0)
@@ -63,126 +75,215 @@
 }
 else
 {
-    <div class="lage" role="status">
-        <span class="lage-punkt kritisch" title="Maschinen mit aktivem Alarm"><i class="bi bi-exclamation-octagon-fill"></i>@anzahlKritisch Alarm</span>
-        <span class="lage-punkt warnung" title="Maschinen mit aktueller Störung"><i class="bi bi-exclamation-triangle-fill"></i>@anzahlWarnung Störung</span>
-        <span class="lage-punkt gut" title="Maschinen ohne Alarm oder Störung"><i class="bi bi-check-circle-fill"></i>@anzahlGut ohne Meldung</span>
-    </div>
+    <dl class="lage" aria-label="Lage aller Maschinen">
+        <div><dt>Maschinen</dt><dd>@Model.Kacheln.Count</dd></div>
+        <div class="@(anzahlKritisch > 0 ? "kritisch" : "null")"><dt>mit Alarm</dt><dd>@anzahlKritisch</dd></div>
+        <div class="@(anzahlWarnung > 0 ? "warnung" : "null")"><dt>mit Störung oder Abweichung</dt><dd>@anzahlWarnung</dd></div>
+        <div class="@(anzahlVeraltet > 0 ? "" : "null")"><dt>ohne aktuelle Daten</dt><dd>@anzahlVeraltet</dd></div>
+    </dl>
 
-    <div class="kachel-raster">
+    <div class="maschinen-liste">
         @foreach (var k in Model.Kacheln)
         {
             var maxTakte = Math.Max(1, k.TakteProStunde.Max());
-            var veraltet = k.Stand.HasValue && (jetzt - k.Stand.Value).TotalMinutes > 30;
-            var tagText = !k.ProduktionsTag.HasValue ? "" : k.ProduktionsTag.Value.Date == jetzt.Date ? "heute" : "am " + k.ProduktionsTag.Value.ToString("dd.MM.", de);
-            var stoerSymbol = k.Status == KachelStatus.Warnung ? "bi-exclamation-triangle-fill" : "bi-exclamation-triangle";
+            var tagText = !k.ProduktionsTag.HasValue ? "" : k.ProduktionsTag.Value.Date == jetzt.Date ? "heute" : "am " + k.ProduktionsTag.Value.ToString("dd.MM.yyyy", de);
+            var offline = k.Veraltet || k.Stand is null;
+            var stufe1 = Auffaellig(k.Stufe1);
+            var stufe2 = Auffaellig(k.Stufe2);
 
-            <article class="kachel @Klasse(k.Status)" aria-labelledby="kachel-@k.MaschinenId">
-                <header class="kachel-kopf">
-                    <h2 id="kachel-@k.MaschinenId">@k.Bezeichnung</h2>
-                    <span class="kachel-status"><i class="bi @Symbol(k.Status)" aria-hidden="true"></i>@k.StatusText</span>
+            <article class="maschine @Auffaellig(k.Status) @(offline ? "offline" : "")" aria-labelledby="maschine-@k.MaschinenId">
+                <header class="maschine-kopf">
+                    <h2 id="maschine-@k.MaschinenId">@k.Bezeichnung</h2>
+                    <span class="maschine-programm"><span>Programm</span>@(k.Programm ?? "–")</span>
+                    <span class="maschine-zustand @Klasse(k.Status)">@k.StatusText</span>
+                    <span class="maschine-stand">
+                        @if (k.Stand.HasValue)
+                        {
+                            <text>Stand </text><time datetime="@k.Stand.Value.ToString("s")">@k.Stand.Value.ToString("dd.MM.yyyy, HH:mm", de)</time>
+                        }
+                        else
+                        {
+                            <text>Noch keine Daten</text>
+                        }
+                    </span>
                 </header>
 
-                <div class="kachel-programm">
-                    <i class="bi bi-box-seam" aria-hidden="true"></i>
-                    <span>@(k.Programm ?? "Kein Programm")</span>
-                </div>
-
-                <div class="kachel-zahlen">
-                    <div class="kachel-hauptzahl">
-                        <strong>@k.Packungen.ToString("N0", de)</strong>
-                        <span>Packungen @tagText</span>
-                    </div>
-                    <div class="kachel-nebenzahl">
-                        <strong>@k.Takte.ToString("N0", de)</strong>
-                        <span>Takte</span>
-                    </div>
-                </div>
-
-                @if (k.SollProzent is int prozent)
+                @if (k.Veraltet)
                 {
-                    var stufe = prozent >= 90 ? "gut" : prozent >= 60 ? "warnung" : "kritisch";
-                    <div class="kachel-soll" title="Packungen im Verhältnis zur geplanten Soll-Menge">
-                        <div class="leistungs-balken @stufe">
-                            <div class="spur"><div class="fuellung" style="width:@Math.Min(prozent, 100)%"></div></div>
-                            <span class="wert">@prozent %</span>
-                        </div>
-                        <span class="kachel-klein">von @k.SollMenge.Value.ToString("N0", de) geplant</span>
-                    </div>
+                    <p class="maschine-offline mb-0" role="note">
+                        <strong>@(char.ToUpper(Seit(k.Stand)[0]) + Seit(k.Stand)[1..]) keine neuen Daten.</strong>
+                        <span>Alle Werte zeigen den letzten bekannten Stand – OPC-Verbindung prüfen.</span>
+                    </p>
                 }
 
-                @if (k.Takte > 0)
-                {
-                    <figure class="kachel-verlauf">
-                        <svg viewBox="0 0 240 40" preserveAspectRatio="none" role="img"
-                             aria-label="Takte je Stunde am Produktionstag, höchster Wert @maxTakte.ToString("N0", de)">
-                            <line class="grundlinie" x1="0" y1="39.5" x2="240" y2="39.5" />
-                            @for (int h = 0; h < 24; h++)
-                            {
-                                var hoehe = k.TakteProStunde[h] == 0 ? 0 : Math.Max(2, Math.Round(36.0 * k.TakteProStunde[h] / maxTakte, 1));
-                                <rect x="@(h * 10 + 1)" y="@((40 - hoehe).ToString(System.Globalization.CultureInfo.InvariantCulture))" width="8"
-                                      height="@hoehe.ToString(System.Globalization.CultureInfo.InvariantCulture)" rx="2">
-                                    <title>@h.ToString("00"):00 Uhr: @k.TakteProStunde[h].ToString("N0", de) Takte</title>
-                                </rect>
-                            }
+                <div class="maschine-koerper">
+
+                    @* ── Stationsschema: Folienbahn von links nach rechts, Pos.-Nr. laut Betriebsanleitung ── *@
+                    <section class="schema" aria-label="Stationen und Temperaturen">
+                        <h3 class="abschnitt">Folienbahn</h3>
+                        <svg viewBox="0 0 520 168" role="img"
+                             aria-label="Formwerkzeug @Grad(k.Ist1) bei Soll @Grad(k.Soll1); Siegelwerkzeug @Grad(k.Ist2) bei Soll @Grad(k.Soll2)">
+                            @* Oberfolie läuft von oben zum Siegelwerkzeug *@
+                            <path class="bahn-ober" d="M212 34 H236 V110" />
+                            <circle class="rolle" cx="200" cy="34" r="12" />
+                            <text x="200" y="14" text-anchor="middle">Oberfolie</text>
+                            <text class="nr" x="182" y="38" text-anchor="end">7</text>
+
+                            @* Unterfolie: durchgehende Bahn bis zum Auslauf *@
+                            <path class="bahn" d="M38 110 H496" />
+                            <polygon class="pfeil" points="496,105 506,110 496,115" />
+                            <circle class="rolle" cx="24" cy="110" r="14" />
+                            <text x="24" y="84" text-anchor="middle">Unterfolie</text>
+                            <text class="nr" x="24" y="146" text-anchor="middle">1</text>
+
+                            <rect class="station beheizt @stufe1" x="66" y="92" width="84" height="36" />
+                            <text x="108" y="84" text-anchor="middle">Formwerkzeug</text>
+                            <text class="nr" x="144" y="104" text-anchor="end">2</text>
+                            <text class="temp @stufe1" x="108" y="148" text-anchor="middle">@Grad(k.Ist1)</text>
+                            <text x="108" y="163" text-anchor="middle">Soll @Grad(k.Soll1)</text>
+
+                            <rect class="station" x="168" y="98" width="52" height="24" style="stroke-dasharray:3 3" />
+                            <text x="194" y="148" text-anchor="middle">Befüllen</text>
+
+                            <rect class="station beheizt @stufe2" x="246" y="92" width="84" height="36" />
+                            <text x="288" y="84" text-anchor="middle">Siegelwerkzeug</text>
+                            <text class="nr" x="324" y="104" text-anchor="end">8</text>
+                            <text class="temp @stufe2" x="288" y="148" text-anchor="middle">@Grad(k.Ist2)</text>
+                            <text x="288" y="163" text-anchor="middle">Soll @Grad(k.Soll2)</text>
+
+                            <rect class="station" x="350" y="96" width="56" height="28" />
+                            <text x="378" y="84" text-anchor="middle">Schnitt</text>
+                            <text class="nr" x="401" y="107" text-anchor="end">9/10</text>
+
+                            <text x="458" y="84" text-anchor="middle">Auslauf</text>
+                            <text class="nr" x="458" y="146" text-anchor="middle">13</text>
                         </svg>
-                        <figcaption><span>0 Uhr</span><span>Takte je Stunde</span><span>24 Uhr</span></figcaption>
-                    </figure>
-                }
+                    </section>
 
-                @if (k.Ist1.HasValue || k.Ist2.HasValue)
-                {
-                    <dl class="kachel-werte">
-                        <div>
-                            <dt>Unterfolie</dt>
-                            <dd>@Grad(k.Ist1) <small>Soll @Grad(k.Soll1)</small></dd>
-                        </div>
-                        <div>
-                            <dt>Oberfolie</dt>
-                            <dd>@Grad(k.Ist2) <small>Soll @Grad(k.Soll2)</small></dd>
-                        </div>
-                    </dl>
-                }
+                    @* ── Produktion am Tag des neuesten Datensatzes ── *@
+                    <section aria-label="Produktion">
+                        <h3 class="abschnitt">Produktion @tagText</h3>
+                        <dl class="zahlen">
+                            <div class="haupt"><dt>Packungen</dt><dd class="wert-live">@k.Packungen.ToString("N0", de)</dd></div>
+                            <div class="neben"><dt>Takte</dt><dd class="wert-live">@k.Takte.ToString("N0", de)</dd></div>
+                        </dl>
 
-                @if (k.AktiveAlarme.Count > 0)
-                {
-                    <ul class="kachel-meldungen">
-                        @foreach (var a in k.AktiveAlarme.Take(3))
+                        @if (k.SollProzent is int prozent)
                         {
-                            <li class="kritisch"><i class="bi bi-exclamation-octagon-fill" aria-hidden="true"></i>@a</li>
+                            var stufe = prozent >= 90 ? "" : prozent >= 60 ? "warnung" : "kritisch";
+                            <div class="soll-anteil" title="Packungen im Verhältnis zur geplanten Soll-Menge">
+                                <div class="leistungs-balken @stufe">
+                                    <div class="spur"><div class="fuellung" style="width:@Math.Min(prozent, 100)%"></div></div>
+                                    <span class="wert">@prozent %</span>
+                                </div>
+                                <span class="kachel-klein">von @k.SollMenge!.Value.ToString("N0", de) Packungen geplant</span>
+                            </div>
                         }
-                        @if (k.AktiveAlarme.Count > 3)
-                        {
-                            <li class="mehr">und @(k.AktiveAlarme.Count - 3) weitere</li>
-                        }
-                    </ul>
-                }
-                else if (k.LetzteStoerung != null)
-                {
-                    <ul class="kachel-meldungen">
-                        <li class="@(k.Status == KachelStatus.Warnung ? "warnung" : "leise")">
-                            <i class="bi @stoerSymbol" aria-hidden="true"></i>
-                            <span>Letzte Störung: @k.LetzteStoerung <small>@Vor(k.LetzteStoerungZeit)</small></span>
-                        </li>
-                    </ul>
-                }
 
-                <footer class="kachel-fuss">
-                    <span class="@(veraltet ? "veraltet" : "")" title="@(k.Stand?.ToString("dd.MM.yyyy HH:mm:ss", de))">
-                        <i class="bi bi-clock" aria-hidden="true"></i>
-                        @(k.Stand.HasValue ? "Stand " + Vor(k.Stand) : "Noch keine Daten")
-                    </span>
-                    <a asp-controller="LeistungsDaten" asp-action="Index">Details <i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+                        @if (k.Takte > 0)
+                        {
+                            <figure class="stunden">
+                                <svg viewBox="0 0 240 48" preserveAspectRatio="none" role="img"
+                                     aria-label="Takte je Stunde, höchster Wert @maxTakte.ToString("N0", de)">
+                                    <line class="rasterlinie" x1="60" y1="0" x2="60" y2="48" />
+                                    <line class="rasterlinie" x1="120" y1="0" x2="120" y2="48" />
+                                    <line class="rasterlinie" x1="180" y1="0" x2="180" y2="48" />
+                                    <line class="grundlinie" x1="0" y1="47.5" x2="240" y2="47.5" />
+                                    @for (int h = 0; h < 24; h++)
+                                    {
+                                        var hoehe = k.TakteProStunde[h] == 0 ? 0 : Math.Max(1.5, Math.Round(44.0 * k.TakteProStunde[h] / maxTakte, 1));
+                                        <rect x="@(h * 10 + 1)" y="@((48 - hoehe).ToString(inv))" width="8" height="@hoehe.ToString(inv)">
+                                            <title>@h.ToString("00")–@((h + 1).ToString("00")) Uhr: @k.TakteProStunde[h].ToString("N0", de) Takte</title>
+                                        </rect>
+                                    }
+                                </svg>
+                                <div class="stunden-achse" aria-hidden="true"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
+                                <figcaption><span>Takte je Stunde</span><span class="mono">max. @maxTakte.ToString("N0", de)</span></figcaption>
+                            </figure>
+                        }
+                        else
+                        {
+                            <p class="text-muted small mb-0">Keine Takte an diesem Tag erfasst.</p>
+                        }
+                    </section>
+
+                    @* ── Temperaturen: Ist gegen Soll, Toleranzband ±5 K, Skala ±30 K ── *@
+                    <section aria-label="Temperaturen und Meldungen">
+                        <h3 class="abschnitt">Temperatur</h3>
+                        @if (k.Ist1.HasValue || k.Ist2.HasValue)
+                        {
+                            <div class="temperatur">
+                                @foreach (var t in new[] {
+                                    (Name: "Formwerkzeug · Unterfolie", Ist: k.Ist1, Soll: k.Soll1, Abw: k.Abweichung1, Stufe: stufe1),
+                                    (Name: "Siegelwerkzeug · Oberfolie", Ist: k.Ist2, Soll: k.Soll2, Abw: k.Abweichung2, Stufe: stufe2) })
+                                {
+                                    <div class="temp-zeile @t.Stufe">
+                                        <span class="temp-name">@t.Name</span>
+                                        <span class="temp-ist wert-live">@Grad(t.Ist)<span class="delta">@Kelvin(t.Abw)</span></span>
+                                        <span class="temp-soll">Soll @Grad(t.Soll)</span>
+                                        @if (t.Ist.HasValue && t.Soll.HasValue)
+                                        {
+                                            var band = (MaschinenKachel.ToleranzWarnungK / (2 * Spanne) * 100m).ToString("0.##", inv);
+                                            var aussen = Math.Abs(t.Abw ?? 0) > Spanne;
+                                            <div class="skala" aria-hidden="true">
+                                                <span class="achse"></span>
+                                                <span class="band" style="left:calc(50% - @(band)%);width:calc(2 * @(band)%)"></span>
+                                                <span class="soll" style="left:50%"></span>
+                                                <span class="ist" style="left:@Pos(t.Ist.Value, t.Soll.Value)"></span>
+                                            </div>
+                                            <div class="skala-beschriftung" aria-hidden="true">
+                                                <span>−30 K</span><span>@(aussen ? "außerhalb der Skala" : "±" + MaschinenKachel.ToleranzWarnungK.ToString("0", de) + " K")</span><span>+30 K</span>
+                                            </div>
+                                        }
+                                    </div>
+                                }
+                            </div>
+                        }
+                        else
+                        {
+                            <p class="text-muted small mb-0">Keine Temperaturdaten.</p>
+                        }
+
+                        <ul class="meldungen">
+                            @if (k.AktiveAlarme.Count > 0)
+                            {
+                                foreach (var a in k.AktiveAlarme.Take(3))
+                                {
+                                    <li class="kritisch">@a</li>
+                                }
+                                if (k.AktiveAlarme.Count > 3)
+                                {
+                                    <li class="mehr">und @(k.AktiveAlarme.Count - 3) weitere Alarme</li>
+                                }
+                            }
+                            else if (k.LetzteStoerung != null)
+                            {
+                                <li class="@(k.Status == KachelStatus.Warnung && k.StatusText == "Störung" ? "warnung" : "leise")">
+                                    <span>Letzte Störung: @k.LetzteStoerung <time datetime="@k.LetzteStoerungZeit?.ToString("s")">@Dauer(k.LetzteStoerungZeit)</time></span>
+                                </li>
+                            }
+                            else
+                            {
+                                <li class="leise">Keine Alarme, keine Störungen gemeldet</li>
+                            }
+                        </ul>
+                    </section>
+                </div>
+
+                <footer class="maschine-fuss">
+                    <a asp-controller="LeistungsDaten" asp-action="Index">Leistung</a>
+                    <a asp-controller="TemperaturDaten" asp-action="Index">Temperaturverlauf</a>
+                    <a asp-controller="AlarmDaten" asp-action="Index">Alarme</a>
                 </footer>
             </article>
         }
     </div>
 
-    <section class="ereignisse" aria-labelledby="ereignisse-titel">
-        <div class="ereignisse-kopf">
-            <h2 id="ereignisse-titel">Letzte Ereignisse</h2>
-            <div class="ereignisse-links">
-                <a asp-controller="AlarmDaten" asp-action="Index">Alarme</a>
+    <section class="protokoll" aria-labelledby="protokoll-titel">
+        <div class="protokoll-kopf">
+            <h2 id="protokoll-titel">Ereignisprotokoll</h2>
+            <div class="protokoll-links">
+                <a asp-controller="AlarmDaten" asp-action="Index">Alle Alarme</a>
                 <a asp-controller="StoerungsDaten" asp-action="Index">Störungen</a>
                 <a asp-controller="ZustandsDaten" asp-action="Index">Zustände</a>
             </div>
@@ -190,26 +291,26 @@ else
 
         @if (Model.Ereignisse.Count == 0)
         {
-            <p class="text-muted mb-0">Noch keine Ereignisse erfasst.</p>
+            <p class="text-muted m-0 px-3 py-2">Noch keine Ereignisse erfasst.</p>
         }
         else
         {
-            <ol class="ereignis-liste">
-                @foreach (var e in Model.Ereignisse)
-                {
-                    <li class="@Klasse(e.Stufe)">
-                        <span class="ereignis-symbol" aria-hidden="true"><i class="bi @(e.Art == "Zustand" ? "bi-activity" : Symbol(e.Stufe))"></i></span>
-                        <div class="ereignis-inhalt">
-                            <div class="ereignis-zeile">
-                                <strong>@e.Maschine</strong>
-                                <span class="ereignis-art">@e.Art</span>
-                                <time datetime="@e.Zeit.ToString("s")" title="@e.Zeit.ToString("dd.MM.yyyy HH:mm:ss", de)">@e.Zeit.ToString(e.Zeit.Date == jetzt.Date ? "HH:mm" : "dd.MM. HH:mm", de)</time>
-                            </div>
-                            <div class="ereignis-text">@e.Text</div>
-                        </div>
-                    </li>
-                }
-            </ol>
+            <table>
+                <thead>
+                    <tr><th scope="col">Zeit</th><th scope="col">Maschine</th><th scope="col">Art</th><th scope="col">Meldung</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var e in Model.Ereignisse)
+                    {
+                        <tr class="@Klasse(e.Stufe)">
+                            <td class="zeit"><time datetime="@e.Zeit.ToString("s")" title="@e.Zeit.ToString("dd.MM.yyyy HH:mm:ss", de)">@e.Zeit.ToString(e.Zeit.Date == jetzt.Date ? "HH:mm:ss" : "dd.MM.yy HH:mm", de)</time></td>
+                            <td class="wer">@e.Maschine</td>
+                            <td class="art"><span>@e.Art</span></td>
+                            <td class="text">@e.Text</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
         }
     </section>
 }

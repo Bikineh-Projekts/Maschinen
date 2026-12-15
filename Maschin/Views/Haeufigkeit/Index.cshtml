@@ -18,7 +18,7 @@
     .hf-section {
         background: var(--md-flaeche);
         border: 1px solid var(--md-rand);
-        border-radius: 10px;
+        border-radius: 2px;
         padding: 22px 22px 18px;
         margin-bottom: 28px;
         color: var(--md-text);
@@ -40,15 +40,15 @@
         align-items: center;
         gap: 10px;
         font-size: 17px;
-        font-weight: 700;
+        font-weight: 600;
     }
 
     .hf-badge {
         font-size: 11px;
         padding: 3px 10px;
-        border-radius: 20px;
+        border-radius: 2px;
         font-weight: 600;
-        letter-spacing: 0.5px;
+        
     }
 
     .hf-toggle {
@@ -58,7 +58,7 @@
 
     .hf-toggle-btn {
         padding: 6px 14px;
-        border-radius: 8px;
+        border-radius: 2px;
         border: 1px solid var(--md-rand);
         background: transparent;
         color: var(--md-text-2);
@@ -83,7 +83,7 @@
     .hf-stat {
         background: var(--md-flaeche-3);
         border: 1px solid var(--md-rand);
-        border-radius: 8px;
+        border-radius: 2px;
         padding: 10px 16px;
         font-size: 12px;
         color: var(--md-text-2);
@@ -93,7 +93,7 @@
         .hf-stat strong {
             display: block;
             font-size: 20px;
-            font-weight: 700;
+            font-weight: 600;
             font-variant-numeric:tabular-nums;
             margin-bottom: 2px;
         }
@@ -102,7 +102,7 @@
     .hf-chart-wrap {
         background: var(--md-flaeche-2);
         border: 1px solid var(--md-rand);
-        border-radius: 10px;
+        border-radius: 2px;
         padding: 14px;
         margin-bottom: 14px;
     }
@@ -162,28 +162,20 @@
     .hf-bar-bg {
         height: 6px;
         background: var(--md-rand-leise);
-        border-radius: 3px;
+        border-radius: 2px;
         overflow: hidden;
         margin-top: 4px;
     }
 
     .hf-bar-fill {
         height: 100%;
-        border-radius: 3px;
+        border-radius: 2px;
         transition: width 0.6s ease;
     }
 
-    /* Top-3 Hervorhebung */
-    .hf-top1 td:first-child::before {
-        content: '🥇 ';
-    }
-
-    .hf-top2 td:first-child::before {
-        content: '🥈 ';
-    }
-
-    .hf-top3 td:first-child::before {
-        content: '🥉 ';
+    /* Top 3: nur kräftiger, ohne Symbole */
+    .hf-top1 td, .hf-top2 td, .hf-top3 td {
+        font-weight: 600;
     }
 
     @@media (max-width: 640px) {
@@ -199,7 +191,7 @@
 </style>
 
 <div class="hf-page">
-    <h1><i class="bi bi-bar-chart text-primary"></i> Häufige Meldungen</h1>
+    <h1>Häufigkeit der Meldungen</h1>
 
     @* ════════════════════════════════════════════════════════
        SEKTION 1 — ALARMMELDUNGEN
@@ -219,7 +211,7 @@
     <div class="hf-section">
         <div class="hf-header">
             <div class="hf-title">
-                <span>🚨 Alarmmeldungen</span>
+                <span>Alarmmeldungen</span>
                 <span class="hf-badge" style="background:color-mix(in srgb, var(--status-kritisch-text) 13%, transparent);color:var(--status-kritisch-text);border:1px solid color-mix(in srgb, var(--status-kritisch-text) 27%, transparent)">
                     @alarme.Count Typen
                 </span>
@@ -228,11 +220,11 @@
                 <button class="hf-toggle-btn active" id="alarm-btn-chart"
                         onclick="hfToggle('alarm','chart')"
                         style="background:color-mix(in srgb, var(--status-kritisch-text) 13%, transparent);border-color:var(--status-kritisch-text);color:var(--status-kritisch-text)">
-                    📊 Diagramm
+                    Diagramm
                 </button>
                 <button class="hf-toggle-btn" id="alarm-btn-table"
                         onclick="hfToggle('alarm','table')">
-                    📋 Tabelle
+                    Tabelle
                 </button>
             </div>
         </div>
@@ -295,7 +287,7 @@
                         <tr class="@rowCls">
                             <td class="hf-rank">@aRank</td>
                             <td>@name</td>
-                            <td style="text-align:right;font-variant-numeric:tabular-nums;font-weight:700;color:var(--status-kritisch-text)">
+                            <td style="text-align:right;font-variant-numeric:tabular-nums;font-weight: 600;color:var(--status-kritisch-text)">
                                 @item.Anzahl
                             </td>
                             <td class="hf-bar-cell">
@@ -317,7 +309,7 @@
     <div class="hf-section">
         <div class="hf-header">
             <div class="hf-title">
-                <span>🔵 Zustandsmeldungen</span>
+                <span>Zustandsmeldungen</span>
                 <span class="hf-badge" style="background:color-mix(in srgb, var(--md-akzent) 13%, transparent);color:var(--md-akzent);border:1px solid color-mix(in srgb, var(--md-akzent) 27%, transparent)">
                     Top @zustände.Count
                 </span>
@@ -326,11 +318,11 @@
                 <button class="hf-toggle-btn active" id="zustand-btn-chart"
                         onclick="hfToggle('zustand','chart')"
                         style="background:color-mix(in srgb, var(--md-akzent) 13%, transparent);border-color:var(--md-akzent);color:var(--md-akzent)">
-                    📊 Diagramm
+                    Diagramm
                 </button>
                 <button class="hf-toggle-btn" id="zustand-btn-table"
                         onclick="hfToggle('zustand','table')">
-                    📋 Tabelle
+                    Tabelle
                 </button>
             </div>
         </div>
@@ -374,7 +366,7 @@
                         <tr class="@rowCls">
                             <td class="hf-rank">@zRank</td>
                             <td>@item.Meldung</td>
-                            <td style="text-align:right;font-variant-numeric:tabular-nums;font-weight:700;color:var(--md-akzent)">
+                            <td style="text-align:right;font-variant-numeric:tabular-nums;font-weight: 600;color:var(--md-akzent)">
                                 @item.Anzahl
                             </td>
                             <td class="hf-bar-cell">
@@ -396,7 +388,7 @@
     <div class="hf-section">
         <div class="hf-header">
             <div class="hf-title">
-                <span>⚠️ Störungsmeldungen</span>
+                <span>Störungsmeldungen</span>
                 <span class="hf-badge" style="background:color-mix(in srgb, var(--status-warnung-text) 13%, transparent);color:var(--status-warnung-text);border:1px solid color-mix(in srgb, var(--status-warnung-text) 27%, transparent)">
                     Top @störungen.Count
                 </span>
@@ -405,11 +397,11 @@
                 <button class="hf-toggle-btn active" id="stoer-btn-chart"
                         onclick="hfToggle('stoer','chart')"
                         style="background:color-mix(in srgb, var(--status-warnung-text) 13%, transparent);border-color:var(--status-warnung-text);color:var(--status-warnung-text)">
-                    📊 Diagramm
+                    Diagramm
                 </button>
                 <button class="hf-toggle-btn" id="stoer-btn-table"
                         onclick="hfToggle('stoer','table')">
-                    📋 Tabelle
+                    Tabelle
                 </button>
             </div>
         </div>
@@ -453,7 +445,7 @@
                         <tr class="@rowCls">
                             <td class="hf-rank">@sRank</td>
                             <td>@item.Meldung</td>
-                            <td style="text-align:right;font-variant-numeric:tabular-nums;font-weight:700;color:var(--status-warnung-text)">
+                            <td style="text-align:right;font-variant-numeric:tabular-nums;font-weight: 600;color:var(--status-warnung-text)">
                                 @item.Anzahl
                             </td>
                             <td class="hf-bar-cell">

@@ -1,3 +1,19 @@
+# Änderungen – Gestaltung (Dezember 2026)
+
+Ziel: ein eigenständiges, ruhiges Erscheinungsbild nach Leitwarten-Prinzip (angelehnt an ISA-101).
+
+- **Grundregel:** Normalbetrieb ist grau. Farbe nur bei Abweichung – Rot = Alarm, Gelb = Störung/Abweichung/Aufforderung.
+- **Schrift:** IBM Plex Sans (Text), Plex Sans Condensed (Beschriftungen, Navigation, Tabellenköpfe), Plex Mono (Werte, Zeiten, Tags).
+- **Formen:** Ecken 2 px, Linien 1 px, keine Schatten, keine Verläufe, keine Icons oder Emojis.
+- **Kopfzeile:** heller Balken mit Wortmarke „Maschinendaten · Werk Rostock“, Text-Navigation, Hell/Dunkel als Textknopf.
+- **Übersicht:** eine Zeile je Maschine statt Kacheln – Folienbahn als Stationsschema (Pos.-Nr. laut Betriebsanleitung),
+  Produktion mit Stundenachse, Soll/Ist-Temperatur mit Toleranzband (±5 K auffällig, ±15 K kritisch), Ereignisprotokoll als Tabelle.
+- **Veraltete Daten** (> 30 Min.) werden als solche gekennzeichnet („Seit … keine neuen Daten“) statt wie Live-Werte zu wirken.
+- **Status-Logik:** Zustandsmeldungen mit „!“ (z. B. „Bitte Reset-Taste betätigen!“) gelten als Aufforderung (gelb, nicht grün);
+  Störungscode „keine“ wird nicht mehr als Störung angezeigt; Temperaturabweichung setzt den Status auf „Temperaturabweichung“.
+- **Filter:** ein Datumsfeld je Grenze statt drei Auswahllisten.
+- Toleranzen und Grenze für „veraltet“: Konstanten in `MaschinenKachelModelView.cs`.
+
 # Änderungen – Optimierung DbContext & Datenzugriff
 
 Namen von Klassen, Tabellen, Controllern und Views sind unverändert. .NET 8 / EF Core 8 / **nur PostgreSQL**.

@@ -24,15 +24,15 @@
 }
 
 @section Styles {
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
     <style>
         /* Produktionsplanung – nutzt das Farbsystem aus site.css (hell/dunkel) */
 
         /* ---------- Knöpfe ---------- */
         .btn-modern {
-            font-weight: 500;
+            font-family: var(--md-schrift-eng);
+            font-weight: 600;
             border: 1px solid transparent;
-            border-radius: 8px;
+            border-radius: 2px;
             padding: .55rem 1rem;
             display: inline-flex;
             align-items: center;
@@ -44,11 +44,11 @@
 
         .btn-icon-only { padding: .45rem .65rem; }
 
-        /* Kopfbereich: Knöpfe hell auf Petrol */
-        .btn-header { color: var(--md-nav); background: #fff; }
-            .btn-header:hover { color: var(--md-nav); background: #e6eef8; }
-        .btn-header-alt { color: #fff; background: transparent; border-color: rgba(255, 255, 255, .45); }
-            .btn-header-alt:hover { color: #fff; background: rgba(255, 255, 255, .1); }
+        /* Kopfbereich */
+        .btn-header { color: var(--md-auf-akzent); background: var(--md-akzent); }
+            .btn-header:hover { color: var(--md-auf-akzent); background: var(--md-akzent-stark); }
+        .btn-header-alt { color: var(--md-text); background: var(--md-flaeche); border-color: var(--md-linie-stark); }
+            .btn-header-alt:hover { color: var(--md-text); background: var(--md-flaeche-3); }
 
         .btn-produktion { color: var(--md-auf-akzent); background: var(--md-akzent); }
             .btn-produktion:hover { color: var(--md-auf-akzent); background: var(--md-akzent-stark); }
@@ -92,18 +92,17 @@
             margin-bottom: .85rem;
         }
 
-        /* Kopf: einziger kräftiger Farbblock der Seite */
+        /* Kopf: ruhig, wie die übrigen Seiten */
         .group--header {
-            background: var(--md-nav);
-            border-color: var(--md-nav);
-            border-top-color: var(--md-nav-aktiv);
-            color: #fff;
-            padding: 1.25rem 1.25rem 1.1rem;
+            background: transparent;
+            border: 0;
+            color: var(--md-text);
+            padding: 0 0 .5rem;
         }
             .group--header .container-fluid { padding: 0; }
 
-        .page-title { font-size: 1.6rem; font-weight: 700; margin: 0; letter-spacing: -.01em; }
-        .page-subtitle { color: var(--md-nav-text); margin: .15rem 0 0; }
+        .page-title { font-size: 1.6rem; font-weight: 600; margin: 0; letter-spacing: -.01em; }
+        .page-subtitle { color: var(--md-text-2); margin: .15rem 0 0; }
 
         .group--erfassung { border-top-color: var(--md-akzent); }
             .group--erfassung label.form-label { font-weight: 600; font-size: .85rem; color: var(--md-text-2); }
@@ -185,10 +184,10 @@
         <div class="button-group no-print">
             <!-- form-Attribut statt .submit(): so laufen Validierung und Submit-Handler mit -->
             <button type="submit" form="frmSave" class="btn btn-modern btn-header">
-                <i class="fas fa-save" aria-hidden="true"></i> Speichern
+                Speichern
             </button>
             <button type="button" class="btn btn-modern btn-header-alt" onclick="window.print()">
-                <i class="fas fa-print" aria-hidden="true"></i> Drucken
+                Drucken
             </button>
         </div>
     </div>
@@ -197,20 +196,20 @@
 @if (TempData["Success"] != null)
 {
     <div class="alert-custom alert-success-custom" role="status">
-        <i class="fas fa-check-circle me-2" aria-hidden="true"></i>@TempData["Success"]
+        @TempData["Success"]
     </div>
 }
 @if (TempData["Error"] != null)
 {
     <div class="alert-custom alert-error-custom" role="alert">
-        <i class="fas fa-exclamation-circle me-2" aria-hidden="true"></i>@TempData["Error"]
+        @TempData["Error"]
     </div>
 }
 <div id="clientError" class="alert-custom alert-error-custom d-none" role="alert"></div>
 @if (stoerungenFehlt)
 {
     <div class="alert-custom alert-error-custom" role="alert">
-        <i class="fas fa-database me-2" aria-hidden="true"></i>Die Tabelle <strong>PlanungStoerungen</strong> fehlt in der Datenbank.
+        Die Tabelle <strong>PlanungStoerungen</strong> fehlt in der Datenbank.
         Produktionszeilen werden gespeichert, Störungen erst nach dem Anlegen der Tabelle (Skript im Ordner „Datenbank“).
     </div>
 }
@@ -225,13 +224,13 @@
             <div class="row g-4">
                 <div class="col-lg-3 col-md-6">
                     <label for="datum" class="form-label">
-                        <i class="fas fa-calendar me-1" aria-hidden="true"></i> Datum der Erfassung
+                        Datum der Erfassung
                     </label>
                     <input id="datum" type="date" name="datum" class="form-control" value="@datum" required />
                 </div>
                 <div class="col-lg-3 col-md-6">
                     <label for="maschinenId" class="form-label">
-                        <i class="fas fa-cog me-1" aria-hidden="true"></i> Maschine
+                        Maschine
                     </label>
                     <select id="maschinenId" name="maschinenId" class="form-select" required>
                         <option value="">– bitte wählen –</option>
@@ -243,14 +242,14 @@
                 </div>
                 <div class="col-lg-3 col-md-6">
                     <label for="personalsoll" class="form-label">
-                        <i class="fas fa-users me-1" aria-hidden="true"></i> Personalstärke Soll
+                        Personalstärke Soll
                     </label>
                     <input id="personalsoll" type="number" name="personalsoll" min="0" step="1" inputmode="numeric"
                            class="form-control" placeholder="z. B. 4" />
                 </div>
                 <div class="col-12">
                     <label for="personalnamen" class="form-label">
-                        <i class="fas fa-list me-1" aria-hidden="true"></i> Eingesetztes Personal
+                        Eingesetztes Personal
                     </label>
                     <textarea id="personalnamen" name="personalnamen" class="form-control" rows="2"
                               placeholder="Namen der eingesetzten Mitarbeiter, durch Komma getrennt"></textarea>
@@ -262,9 +261,9 @@
     <!-- ================= PRODUKTION ================= -->
     <div class="group group--produktion">
         <div class="group-head">
-            <h2 class="group-title"><i class="fas fa-box me-2" aria-hidden="true"></i>Produktion</h2>
+            <h2 class="group-title">Produktion</h2>
             <button type="button" class="btn btn-modern btn-produktion no-print" id="btnAddRow">
-                <i class="fas fa-plus" aria-hidden="true"></i> Produktionszeile hinzufügen
+                Produktionszeile hinzufügen
             </button>
         </div>
         <div class="modern-card-body p-0">
@@ -294,9 +293,9 @@
     <!-- ================= STÖRUNG / STILLSTAND ================= -->
     <div class="group group--stoerung">
         <div class="group-head">
-            <h2 class="group-title"><i class="fas fa-exclamation-triangle me-2" aria-hidden="true"></i>Störungen &amp; Stillstände</h2>
+            <h2 class="group-title">Störungen &amp; Stillstände</h2>
             <button type="button" class="btn btn-modern btn-stoerung no-print" id="btnAddStoerung">
-                <i class="fas fa-plus" aria-hidden="true"></i> Störungszeile hinzufügen
+                Störungszeile hinzufügen
             </button>
         </div>
         <div class="modern-card-body p-0">
@@ -320,7 +319,7 @@
 
     <div class="d-flex justify-content-end mb-3 no-print">
         <button type="submit" class="btn btn-modern btn-produktion" id="btnSubmit">
-            <i class="fas fa-save" aria-hidden="true"></i> Eintrag speichern
+            Eintrag speichern
         </button>
     </div>
 </form>
@@ -328,7 +327,7 @@
 <!-- ================= BESTANDSLISTE ================= -->
 <div class="group group--liste">
     <div class="group-head">
-        <h2 class="group-title"><i class="fas fa-table me-2" aria-hidden="true"></i>Gespeicherte Einträge</h2>
+        <h2 class="group-title">Gespeicherte Einträge</h2>
         <span class="text-muted">@Model.Count Einträge</span>
     </div>
     <div class="modern-card-body p-0">
@@ -376,9 +375,7 @@
                                         <input type="hidden" name="datum" value="@datum" />
                                         <input type="hidden" name="maschinenId" value="@maschinenId" />
                                         <button type="submit" class="btn btn-modern btn-delete btn-icon-only"
-                                                aria-label="Eintrag @item.Id löschen" title="Löschen">
-                                            <i class="fas fa-trash" aria-hidden="true"></i>
-                                        </button>
+                                                aria-label="Eintrag @item.Id löschen" title="Löschen">Löschen</button>
                                     </form>
                                 </td>
                             </tr>
@@ -406,7 +403,7 @@
 <!-- ================= GESPEICHERTE STÖRUNGEN ================= -->
 <div class="group group--stoerung">
     <div class="group-head">
-        <h2 class="group-title"><i class="fas fa-history me-2" aria-hidden="true"></i>Gespeicherte Störungen</h2>
+        <h2 class="group-title">Gespeicherte Störungen</h2>
         <span class="text-muted">@stoerungen.Count Störungen · gesamt @Minuten(stoerungen.Sum(s => s.DauerMinuten))</span>
     </div>
     <div class="modern-card-body p-0">
@@ -442,9 +439,7 @@
                                         <input type="hidden" name="datum" value="@datum" />
                                         <input type="hidden" name="maschinenId" value="@maschinenId" />
                                         <button type="submit" class="btn btn-modern btn-delete btn-icon-only"
-                                                aria-label="Störung @s.Id löschen" title="Löschen">
-                                            <i class="fas fa-trash" aria-hidden="true"></i>
-                                        </button>
+                                                aria-label="Störung @s.Id löschen" title="Löschen">Löschen</button>
                                     </form>
                                 </td>
                             </tr>
@@ -474,9 +469,7 @@
         <td><input name="personalIst" class="form-control" type="number" min="0" step="1" inputmode="numeric" aria-label="Personal Ist" /></td>
         <td><input name="fertigware" class="form-control" type="number" min="0" step="1" inputmode="numeric" aria-label="Fertigware" /></td>
         <td class="no-print">
-            <button type="button" class="btn btn-modern btn-delete btn-icon-only js-remove-row" aria-label="Zeile entfernen" title="Zeile entfernen">
-                <i class="fas fa-trash" aria-hidden="true"></i>
-            </button>
+            <button type="button" class="btn btn-modern btn-delete btn-icon-only js-remove-row" aria-label="Zeile entfernen" title="Zeile entfernen">Entfernen</button>
         </td>
     </tr>
 </template>
@@ -488,9 +481,7 @@
         <td class="laufzeit js-laufzeit">—</td>
         <td><input name="stoerungGrund" class="form-control" placeholder="Beschreibung der Störung…" aria-label="Grund der Störung" /></td>
         <td class="no-print">
-            <button type="button" class="btn btn-modern btn-delete btn-icon-only js-remove-row" aria-label="Zeile entfernen" title="Zeile entfernen">
-                <i class="fas fa-trash" aria-hidden="true"></i>
-            </button>
+            <button type="button" class="btn btn-modern btn-delete btn-icon-only js-remove-row" aria-label="Zeile entfernen" title="Zeile entfernen">Entfernen</button>
         </td>
     </tr>
 </template>
@@ -547,7 +538,7 @@
             }
 
             function showError(msg) {
-                $err.html('<i class="fas fa-exclamation-circle me-2" aria-hidden="true"></i>' + msg)
+                $err.html('' + msg)
                     .removeClass('d-none');
                 $err[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
             }
