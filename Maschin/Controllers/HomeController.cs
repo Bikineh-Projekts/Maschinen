@@ -20,6 +20,9 @@ namespace MaschinenDataein.Controllers
         }
 
         [HttpGet]
+        /// <summary>Stand des einmaligen Temperatur-Imports (Masterarbeit-Daten).</summary>
+        public IActionResult ImportStatus() => Content(MaschinenDataein.Helper.TemperaturImport.Status);
+
         public async Task<IActionResult> Index(CancellationToken ct)
         {
             var model = new DashboardModelView();
