@@ -78,11 +78,11 @@
                         {
                             <span class="rl-wert"><b>@g.B.ToString("N0", de)</b> Packungen pro Stunde</span>
                             <span class="rl-wert">@(g.AnlaufMinuten is double m && m >= 1 ? $"Anlauf kostet ≈ {m.ToString("0", de)} min" : "kaum Anlaufverlust")</span>
-                            <span class="rl-sicher @(g.R2 >= 0.9 ? "gut" : "mittel")" title="R² = @g.R2.ToString("0.00", de) aus @g.N Läufen">Verlässlichkeit @g.Verlaesslichkeit</span>
+                            <span class="rl-sicher @(g.R2 >= 0.9 ? "gut" : g.R2 >= 0.7 ? "mittel" : "schlecht")" title="R² = @g.R2.ToString("0.00", de) aus @g.N Läufen">Verlässlichkeit @g.Verlaesslichkeit</span>
                         }
                         else
                         {
-                            <span class="rl-wert">Läufe zu unterschiedlich – keine sichere Aussage (@g.N Läufe, R² = @g.R2.ToString("0.00", de))</span>
+                            <span class="rl-wert">@(g.B <= 0 ? "Längere Läufe brachten hier nicht mehr Packungen – Zählerdaten prüfen" : "Läufe zu unterschiedlich – keine sichere Aussage") (@g.N Läufe)</span>
                         }
                     </li>
                 }
