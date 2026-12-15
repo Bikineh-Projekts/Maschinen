@@ -1218,7 +1218,7 @@ main table td.mono { white-space: nowrap; }
 .rechenweg { margin-top: 1.5rem; }
 .rechenweg-inhalt {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
     gap: 0;
     background: var(--md-flaeche);
     border: 1px solid var(--md-rand);

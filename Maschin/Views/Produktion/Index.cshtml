@@ -13,8 +13,6 @@
         var ts = TimeSpan.FromHours(stunden);
         return stunden >= 24 ? $"{(int)ts.TotalHours}:{ts.Minutes:00} h" : $"{ts.Hours}:{ts.Minutes:00} h";
     }
-    // RMSE: bis 5 K gut, ab 15 K kritisch (gleiche Grenzen wie in der Übersicht)
-    string Stufe(double? rmse) => rmse is double r ? (r >= 15 ? "kritisch" : r >= EnergieAnnahmen.ToleranzK ? "warnung" : "") : "";
 
     var mehrereMaschinen = Model.Laeufe.Select(l => l.MaschinenId).Distinct().Count() > 1;
     string Name(string programm, string maschine) => mehrereMaschinen ? $"{programm} · {maschine}" : programm;
@@ -31,7 +29,11 @@
         analyse.Kennzahlen.Add(new Kennzahl { Titel = "Packungen", Wert = Model.Packungen.ToString("N0", de), Hinweis = $"{Model.Laeufe.Count} Produktionsläufe, {Model.Programme.Count} Programme" });
         analyse.Kennzahlen.Add(new Kennzahl { Titel = "Leistung", Wert = Zahl(Model.PackungenProStunde, "N0") + " Pack./h", Hinweis = "Laufzeit " + Dauer(Model.Laufstunden) });
         analyse.Kennzahlen.Add(new Kennzahl { Titel = "Heizenergie", Wert = Kj(Model.HeizenergieKj), Hinweis = Model.KjJePackung is double kp ? Zahl(kp) + " kJ je Packung" : null });
-        analyse.Kennzahlen.Add(new Kennzahl { Titel = "Temperatur RMSE", Wert = Model.Rmse is double r ? Zahl(r) + " K" : "–", Hinweis = Model.Rmse.HasValue ? "typische Abweichung Ist – Soll" : "keine Temperaturmessung im Zeitraum" });
+        // Temperatur-RMSE nur, wenn im Zeitraum gemessen wurde – sonst Produktionstage
+        if (Model.Rmse is double r)
+            analyse.Kennzahlen.Add(new Kennzahl { Titel = "Temperatur RMSE", Wert = Zahl(r) + " K", Hinweis = "typische Abweichung Ist – Soll" });
+        else
+            analyse.Kennzahlen.Add(new Kennzahl { Titel = "Produktionstage", Wert = Model.Laeufe.Select(l => l.Start.Date).Distinct().Count().ToString(de), Hinweis = "Tage mit mindestens einem Lauf" });
 
         var tage = Model.Laeufe.Select(l => l.Start.Date).Distinct().OrderBy(t => t).ToList();
         analyse.Diagramme.Add(new Diagramm
@@ -135,9 +137,6 @@ else
                         <th>Pack./h</th>
                         <th>Heizenergie</th>
                         <th>kJ / Packung</th>
-                        <th>MSE Form</th>
-                        <th>MSE Siegel</th>
-                        <th>RMSE</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -154,9 +153,6 @@ else
                             <td class="mono">@Zahl(p.PackungenProStunde, "N0")</td>
                             <td class="mono @(p.EnergieGeschaetzt ? "geschaetzt" : "")">@(p.EnergieGeschaetzt ? "≈ " : "")@Kj(p.HeizenergieKj)</td>
                             <td class="mono">@Zahl(p.KjJePackung)</td>
-                            <td class="mono">@(p.Mse1.HasValue ? Zahl(p.Mse1) + " K²" : "–")</td>
-                            <td class="mono">@(p.Mse2.HasValue ? Zahl(p.Mse2) + " K²" : "–")</td>
-                            <td class="mono"><span class="abw @Stufe(p.Rmse)">@(p.Rmse.HasValue ? Zahl(p.Rmse) + " K" : "–")</span></td>
                         </tr>
                     }
                 </tbody>
@@ -181,8 +177,6 @@ else
                         <th>Pack./h</th>
                         <th>Heizenergie</th>
                         <th>kJ / Packung</th>
-                        <th>Abweichung Form / Siegel</th>
-                        <th>RMSE</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -200,8 +194,6 @@ else
                             <td class="mono">@Zahl(l.PackungenProStunde, "N0")</td>
                             <td class="mono @(l.TemperaturGeschaetzt ? "geschaetzt" : "")">@(l.HeizenergieKj is double e && e > 0 ? (l.TemperaturGeschaetzt ? "≈ " : "") + Kj(e) : "–")</td>
                             <td class="mono">@Zahl(l.KjJePackung)</td>
-                            <td class="mono">@(l.HatTemperatur ? $"{Zahl(l.Bias1)} / {Zahl(l.Bias2)} K" : "–")</td>
-                            <td class="mono"><span class="abw @Stufe(l.Rmse)">@(l.Rmse.HasValue ? Zahl(l.Rmse) + " K" : "–")</span></td>
                         </tr>
                     }
                 </tbody>
@@ -220,11 +212,14 @@ else
                 <h3>Energie</h3>
                 <p>Heizleistung aus der Werkzeugtemperatur × Laufzeit, wie auf der Seite <a asp-controller="Energie" asp-action="Index">Energie</a>. <span class="geschaetzt">≈</span> = im Lauf keine Temperatur gemessen, Mittelwert der Maschine verwendet.</p>
             </div>
-            <div>
-                <h3>MSE und RMSE</h3>
-                <p class="formel">MSE = Ø (Ist − Soll)² &nbsp;·&nbsp; RMSE = √MSE</p>
-                <p>MSE bestraft große Ausreißer stark. RMSE ist die typische Abweichung in Kelvin: bis @EnergieAnnahmen.ToleranzK.ToString("0", de) K gut, ab 15 K kritisch.</p>
-            </div>
+            @if (Model.Rmse.HasValue)
+            {
+                <div>
+                    <h3>MSE und RMSE</h3>
+                    <p class="formel">MSE = Ø (Ist − Soll)² &nbsp;·&nbsp; RMSE = √MSE</p>
+                    <p>MSE bestraft große Ausreißer stark. RMSE ist die typische Abweichung in Kelvin: bis @EnergieAnnahmen.ToleranzK.ToString("0", de) K gut, ab 15 K kritisch.</p>
+                </div>
+            }
         </div>
     </section>
 }

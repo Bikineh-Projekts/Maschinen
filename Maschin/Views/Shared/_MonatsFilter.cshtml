@@ -1,4 +1,4 @@
-@* Monatsfilter für Produktion und Energie: Maschine, Programm, Von-Monat bis Bis-Monat (jeweils Monat + Jahr).
+@* Monatsfilter für Produktion und Energie: Maschine, Programm, Monat + Jahr und Zeitraum (1, 3, 6 oder 12 Monate bis einschließlich dieses Monats).
    Model = Name des Controllers, an den gesendet wird. *@
 @using MaschinenDataein.Models.ModelView
 @model string
@@ -7,6 +7,13 @@
     var filter = ViewBag.FilterView as FilterModelView;
     var programme = ViewBag.Programme as List<(string Name, List<long> Maschinen)> ?? new();
     var jahre = Enumerable.Range(DateTime.Now.Year - 3, 5).ToList();
+    // Länge des gespeicherten Zeitraums in Monaten → passende Auswahl (1, 3, 6 oder 12)
+    var monate = 1;
+    if (filter != null)
+    {
+        var anzahl = (filter.DatumBis.Year - filter.DatumVon.Year) * 12 + filter.DatumBis.Month - filter.DatumVon.Month + 1;
+        monate = new[] { 1, 3, 6, 12 }.OrderBy(x => Math.Abs(x - anzahl)).First();
+    }
 }
 
 @if (filter != null)
@@ -36,48 +43,50 @@
             </select>
         </div>
 
-        @foreach (var (art, titel, datum) in new[] { ("von", "Von", filter.DatumVon), ("bis", "Bis", filter.DatumBis) })
-        {
-            <div class="filter-feld datum">
-                <label for="@(art)Monat">@titel</label>
-                <div class="datum-gruppe">
-                    <select id="@(art)Monat" class="form-select monat-wahl" aria-label="@titel – Monat" onchange="monatSetzen()">
-                        @for (int m = 1; m <= 12; m++)
-                        {
-                            <option value="@m" selected="@(m == datum.Month)">@(new DateTime(2000, m, 1).ToString("MMMM", de))</option>
-                        }
-                    </select>
-                    <select id="@(art)Jahr" class="form-select" aria-label="@titel – Jahr" onchange="monatSetzen()">
-                        @foreach (var j in jahre)
-                        {
-                            <option value="@j" selected="@(j == datum.Year)">@j</option>
-                        }
-                    </select>
-                </div>
+        <div class="filter-feld datum">
+            <label for="bisMonat">Monat</label>
+            <div class="datum-gruppe">
+                <select id="bisMonat" class="form-select monat-wahl" aria-label="Monat" onchange="monatSetzen()">
+                    @for (int m = 1; m <= 12; m++)
+                    {
+                        <option value="@m" selected="@(m == filter.DatumBis.Month)">@(new DateTime(2000, m, 1).ToString("MMMM", de))</option>
+                    }
+                </select>
+                <select id="bisJahr" class="form-select" aria-label="Jahr" onchange="monatSetzen()">
+                    @foreach (var j in jahre)
+                    {
+                        <option value="@j" selected="@(j == filter.DatumBis.Year)">@j</option>
+                    }
+                </select>
             </div>
-        }
+        </div>
+
+        <div class="filter-feld">
+            <label for="zeitraumMonate">Zeitraum</label>
+            <select id="zeitraumMonate" class="form-select" onchange="monatSetzen()">
+                @foreach (var (n, text) in new[] { (1, "1 Monat"), (3, "3 Monate"), (6, "6 Monate"), (12, "1 Jahr") })
+                {
+                    <option value="@n" selected="@(n == monate)">@text</option>
+                }
+            </select>
+        </div>
 
         <div class="filter-knoepfe">
-            <button type="button" class="btn btn-outline-secondary" onclick="nurEinMonat()" title="Bis-Monat = Von-Monat">Nur ein Monat</button>
             <button type="submit" class="btn btn-primary">Anzeigen</button>
         </div>
     </form>
     <script>
-        // Von = 1. des Von-Monats, Bis = letzter Tag des Bis-Monats; Bis nie vor Von
+        // Gewählter Monat ist der letzte Monat des Zeitraums: 3 Monate bis Februar = Dezember bis Februar
         function monatSetzen() {
             function zwei(n) { return String(n).padStart(2, '0'); }
-            var vm = +document.getElementById('vonMonat').value, vj = +document.getElementById('vonJahr').value;
-            var bm = +document.getElementById('bisMonat').value, bj = +document.getElementById('bisJahr').value;
-            if (bj * 12 + bm < vj * 12 + vm) { bm = vm; bj = vj; document.getElementById('bisMonat').value = bm; document.getElementById('bisJahr').value = bj; }
-            var letzter = new Date(bj, bm, 0).getDate();
-            document.getElementById('DatumVon').value = vj + '-' + zwei(vm) + '-01';
-            document.getElementById('DatumBis').value = bj + '-' + zwei(bm) + '-' + zwei(letzter);
+            var m = +document.getElementById('bisMonat').value, j = +document.getElementById('bisJahr').value;
+            var n = +document.getElementById('zeitraumMonate').value;
+            var start = new Date(j, m - n, 1);
+            var letzter = new Date(j, m, 0).getDate();
+            document.getElementById('DatumVon').value = start.getFullYear() + '-' + zwei(start.getMonth() + 1) + '-01';
+            document.getElementById('DatumBis').value = j + '-' + zwei(m) + '-' + zwei(letzter);
         }
-        function nurEinMonat() {
-            document.getElementById('bisMonat').value = document.getElementById('vonMonat').value;
-            document.getElementById('bisJahr').value = document.getElementById('vonJahr').value;
-            monatSetzen();
-        }
+        monatSetzen();
         // Programmliste auf die gewählte Maschine beschränken
         function programmeFiltern() {
             var m = document.getElementById('MaschinenId').value;
