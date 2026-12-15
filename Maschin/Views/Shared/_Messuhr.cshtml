@@ -1,22 +1,24 @@
-@* Halbkreis-Messuhr: farbige Zonen (grün / gelb / rot), Zeiger auf dem Ist-Wert, Erklärung darunter *@
+@* Halbkreis-Messuhr wie ein Tacho: feste Skala (Striche + Zahlen) auf farbigen Zonen grün / gelb / rot,
+   beweglicher Zeiger mit Nabe, Wert darunter und kurze Erklärung *@
 @using MaschinenDataein.Models.ModelView
 @model MessuhrModel
 @{
     var inv = System.Globalization.CultureInfo.InvariantCulture;
-    const double cx = 100, cy = 100, r = 78;
+    const double cx = 100, cy = 100, r = 82;   // Mitte und Radius des Farbbogens
 
     double Anteil(double wert) => Model.Max > Model.Min ? Math.Clamp((wert - Model.Min) / (Model.Max - Model.Min), 0, 1) : 0;
-    // Punkt auf dem Bogen: Anteil 0 = links, 1 = rechts, Bogen oben herum
+    // Punkt auf dem Kreis: Anteil 0 = links, 1 = rechts, Bogen oben herum
     (double X, double Y) Punkt(double anteil, double radius)
     {
         var winkel = Math.PI * (1 - anteil);
         return (cx + radius * Math.Cos(winkel), cy - radius * Math.Sin(winkel));
     }
+    string Z(double v) => v.ToString("0.##", inv);
     string Bogen(double von, double bis)
     {
-        var a = Punkt(Anteil(von), r);
-        var b = Punkt(Anteil(bis), r);
-        return $"M {a.X.ToString("0.##", inv)} {a.Y.ToString("0.##", inv)} A {r} {r} 0 0 1 {b.X.ToString("0.##", inv)} {b.Y.ToString("0.##", inv)}";
+        var p1 = Punkt(Anteil(von), r);
+        var p2 = Punkt(Anteil(bis), r);
+        return $"M {Z(p1.X)} {Z(p1.Y)} A {r} {r} 0 0 1 {Z(p2.X)} {Z(p2.Y)}";
     }
     string Klasse(MessuhrStufe s) => s switch
     {
@@ -26,30 +28,63 @@
         _ => "neutral"
     };
 
-    var zeigerSpitze = Punkt(Anteil(Model.Ist), r - 4);
-    var zeigerFuss = Punkt(Anteil(Model.Ist), 52);   // Zeiger nur außen, damit der Wert frei bleibt
+    // Zeiger: schmales Dreieck von der Nabe zur Spitze, mit kurzem Gegengewicht
+    var anteilIst = Anteil(Model.Ist);
+    var winkelZeiger = Math.PI * (1 - anteilIst);
+    var spitze = Punkt(anteilIst, r - 10);
+    var hinten = Punkt(anteilIst, -12);
+    double qx = Math.Sin(winkelZeiger) * 3.2, qy = Math.Cos(winkelZeiger) * 3.2;   // quer zum Zeiger
+    var zeiger = $"{Z(spitze.X)},{Z(spitze.Y)} {Z(cx + qx)},{Z(cy + qy)} {Z(hinten.X)},{Z(hinten.Y)} {Z(cx - qx)},{Z(cy - qy)}";
     var ausserhalb = Model.Ist < Model.Min || Model.Ist > Model.Max;
 }
 
 <figure class="messuhr @Klasse(Model.Stufe)">
     <figcaption class="messuhr-titel">@Model.Titel</figcaption>
-    <svg viewBox="0 0 200 118" role="img"
-         aria-label="@($"{Model.Titel}: {Model.Wert}{(Model.StufeText != "" ? ", " + Model.StufeText : "")}. {Model.Erklaerung}")">
+    <svg viewBox="0 0 200 146" role="img"
+         aria-label="@($"{Model.Titel}: {Model.Wert} {Model.Einheit}{(Model.StufeText != "" ? ", " + Model.StufeText : "")}. {Model.Erklaerung}")">
+        @* Farbbogen *@
         <path class="spur" d="@Bogen(Model.Min, Model.Max)" />
-        @foreach (var z in Model.Zonen)
+        @foreach (var zone in Model.Zonen)
         {
-            <path class="zone @Klasse(z.Stufe)" d="@Bogen(z.Von, z.Bis)" />
+            <path class="zone @Klasse(zone.Stufe)" d="@Bogen(zone.Von, zone.Bis)" />
         }
+
+        @* Feste Skala: Hauptstriche mit Zahl, Zwischenstriche kurz *@
+        @foreach (var strich in Model.Zwischenstriche)
+        {
+            var p1 = Punkt(Anteil(strich), r - 9);
+            var p2 = Punkt(Anteil(strich), r - 14);
+            <line class="strich-klein" x1="@Z(p1.X)" y1="@Z(p1.Y)" x2="@Z(p2.X)" y2="@Z(p2.Y)" />
+        }
+        @foreach (var strich in Model.Hauptstriche)
+        {
+            var p1 = Punkt(Anteil(strich.Wert), r - 9);
+            var p2 = Punkt(Anteil(strich.Wert), r - 19);
+            var pt = Punkt(Anteil(strich.Wert), r - 28);
+            <line class="strich" x1="@Z(p1.X)" y1="@Z(p1.Y)" x2="@Z(p2.X)" y2="@Z(p2.Y)" />
+            <text class="skala-zahl" x="@Z(pt.X)" y="@Z(pt.Y + 3)" text-anchor="middle">@strich.Text</text>
+        }
+
+        @* Sollwert: kleines Dreieck außen am Bogen *@
         @if (Model.Soll is double soll)
         {
-            var innen = Punkt(Anteil(soll), r - 11);
-            var aussen = Punkt(Anteil(soll), r + 11);
-            <line class="soll" x1="@innen.X.ToString("0.##", inv)" y1="@innen.Y.ToString("0.##", inv)" x2="@aussen.X.ToString("0.##", inv)" y2="@aussen.Y.ToString("0.##", inv)" />
+            var aS = Anteil(soll);
+            var wS = Math.PI * (1 - aS);
+            var s0 = Punkt(aS, r + 9);
+            var sx = Math.Sin(wS) * 4; var sy = Math.Cos(wS) * 4;
+            var s1 = Punkt(aS, r + 16);
+            <polygon class="soll" points="@Z(s0.X),@Z(s0.Y) @Z(s1.X + sx),@Z(s1.Y + sy) @Z(s1.X - sx),@Z(s1.Y - sy)">
+                <title>Sollwert</title>
+            </polygon>
         }
-        <line class="zeiger" x1="@zeigerFuss.X.ToString("0.##", inv)" y1="@zeigerFuss.Y.ToString("0.##", inv)" x2="@zeigerSpitze.X.ToString("0.##", inv)" y2="@zeigerSpitze.Y.ToString("0.##", inv)" />
-        <text class="wert" x="100" y="94" text-anchor="middle">@Model.Wert</text>
-        <text class="grenze" x="@(cx - r)" y="114" text-anchor="middle">@Model.MinText</text>
-        <text class="grenze" x="@(cx + r)" y="114" text-anchor="middle">@Model.MaxText</text>
+
+        @* Beweglicher Zeiger mit Nabe *@
+        <polygon class="zeiger" points="@zeiger" />
+        <circle class="nabe" cx="@cx" cy="@cy" r="7" />
+        <circle class="nabe-innen" cx="@cx" cy="@cy" r="2.5" />
+
+        <text class="wert" x="100" y="129" text-anchor="middle">@Model.Wert</text>
+        <text class="einheit" x="100" y="142" text-anchor="middle">@Model.Einheit</text>
     </svg>
     <p class="messuhr-text">
         @if (Model.StufeText != "")

@@ -1283,13 +1283,20 @@ main table td.mono { white-space: nowrap; }
 .messuhr-titel { font-family: var(--md-schrift-eng); font-weight: 600; font-size: .85rem; color: var(--md-text-2); margin-bottom: .1rem; }
 .messuhr .spur { fill: none; stroke: var(--md-rand-leise); stroke-width: 16; }
 .messuhr .zone { fill: none; stroke-width: 14; }
+.messuhr .spur { stroke-width: 14; }
 .messuhr .zone.gut { stroke: var(--uhr-gut); }
 .messuhr .zone.mittel { stroke: var(--uhr-mittel); }
 .messuhr .zone.schlecht { stroke: var(--uhr-schlecht); }
 .messuhr .zone.neutral { stroke: var(--uhr-neutral); }
-.messuhr .soll { stroke: var(--md-text); stroke-width: 2; }
-.messuhr .zeiger { stroke: var(--md-text); stroke-width: 3; stroke-linecap: round; }
-.messuhr .wert { font-family: var(--md-schrift-mono); font-size: 19px; font-weight: 500; fill: var(--md-text); }
+.messuhr .strich { stroke: var(--md-text); stroke-width: 1.6; }
+.messuhr .strich-klein { stroke: var(--md-text-2); stroke-width: 1; }
+.messuhr .skala-zahl { font-family: var(--md-schrift-mono); font-size: 8.5px; fill: var(--md-text-2); }
+.messuhr .soll { fill: var(--md-text); }
+.messuhr .zeiger { fill: var(--md-text); }
+.messuhr .nabe { fill: var(--md-text); }
+.messuhr .nabe-innen { fill: var(--md-flaeche); }
+.messuhr .wert { font-family: var(--md-schrift-mono); font-size: 18px; font-weight: 500; fill: var(--md-text); }
+.messuhr .einheit { font-family: var(--md-schrift-eng); font-size: 9px; fill: var(--md-text-3); }
 .messuhr .grenze { font-family: var(--md-schrift-mono); font-size: 9px; fill: var(--md-text-3); }
 .messuhr.gut .wert { fill: var(--uhr-gut); }
 .messuhr.mittel .wert { fill: var(--status-warnung-text); }

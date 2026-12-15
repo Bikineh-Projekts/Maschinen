@@ -23,6 +23,35 @@ namespace MaschinenDataein.Models.ModelView
         public double? Soll { get; set; }
         public MessuhrStufe Stufe { get; set; } = MessuhrStufe.Neutral;
         public List<(double Von, double Bis, MessuhrStufe Stufe)> Zonen { get; set; } = new();
+        /// <summary>Feste Skala wie beim Tacho: beschriftete Hauptstriche und kurze Zwischenstriche.</summary>
+        public List<(double Wert, string Text)> Hauptstriche { get; set; } = new();
+        public List<double> Zwischenstriche { get; set; } = new();
+        /// <summary>Einheit unter dem Wert, z. B. "°C" oder "Stück".</summary>
+        public string Einheit { get; set; } = "";
+
+        /// <summary>Skala mit gleichmäßigen Strichen von Min bis Max.</summary>
+        public void SkalaSetzen(double schritt, Func<double, string> beschriftung)
+        {
+            Hauptstriche.Clear();
+            Zwischenstriche.Clear();
+            var anzahl = (int)Math.Round((Max - Min) / schritt);
+            for (int i = 0; i <= anzahl; i++)
+            {
+                var wert = Min + i * schritt;
+                Hauptstriche.Add((wert, beschriftung(wert)));
+                if (i < anzahl) Zwischenstriche.Add(wert + schritt / 2);
+            }
+        }
+
+        /// <summary>Runde Schrittweite (1, 2, 2,5 oder 5 × 10^n) für etwa <paramref name="teile"/> Abschnitte.</summary>
+        public static double RundeSchrittweite(double spanne, int teile)
+        {
+            var roh = spanne / teile;
+            var basis = Math.Pow(10, Math.Floor(Math.Log10(roh)));
+            foreach (var f in new[] { 1, 2, 2.5, 5, 10 })
+                if (f * basis >= roh) return f * basis;
+            return 10 * basis;
+        }
 
         public string StufeText => Stufe switch
         {
@@ -42,7 +71,8 @@ namespace MaschinenDataein.Models.ModelView
             return new MessuhrModel
             {
                 Titel = titel,
-                Wert = i.ToString("0.0", de) + " °C",
+                Wert = i.ToString("0.0", de),
+                Einheit = "°C",
                 Min = s - spanne,
                 Max = s + spanne,
                 Ist = i,
@@ -59,7 +89,13 @@ namespace MaschinenDataein.Models.ModelView
                     (s + k, s + spanne, MessuhrStufe.Schlecht)
                 },
                 Erklaerung = $"Soll {s.ToString("0.0", de)} °C · {vorzeichen}{betrag.ToString("0.0", de)} K"
-            };
+            }.MitSkala(10, w => w.ToString("0", de));
+        }
+
+        private MessuhrModel MitSkala(double schritt, Func<double, string> beschriftung)
+        {
+            SkalaSetzen(schritt, beschriftung);
+            return this;
         }
 
         /// <summary>
@@ -72,6 +108,7 @@ namespace MaschinenDataein.Models.ModelView
             {
                 Titel = "Packungen",
                 Wert = packungen.ToString("N0", de),
+                Einheit = "Packungen",
                 Ist = packungen,
                 Min = 0,
                 MinText = "0"
@@ -81,6 +118,9 @@ namespace MaschinenDataein.Models.ModelView
             {
                 var anteil = packungen / r;
                 uhr.Max = Math.Max(r * 1.25, packungen * 1.05);
+                // Max auf einen runden Skalenwert aufrunden
+                var schrittP = RundeSchrittweite(uhr.Max, 5);
+                uhr.Max = Math.Ceiling(uhr.Max / schrittP) * schrittP;
                 uhr.Soll = r;
                 uhr.MaxText = uhr.Max.ToString("N0", de);
                 uhr.Stufe = anteil >= .9 ? MessuhrStufe.Gut : anteil >= .6 ? MessuhrStufe.Mittel : MessuhrStufe.Schlecht;
@@ -91,15 +131,21 @@ namespace MaschinenDataein.Models.ModelView
                     (r * .9, uhr.Max, MessuhrStufe.Gut)
                 };
                 uhr.Erklaerung = $"{(anteil * 100).ToString("0", de)} % {referenzText} ({r.ToString("N0", de)})";
+                uhr.SkalaSetzen(schrittP, Tausender);
             }
             else
             {
-                uhr.Max = Math.Max(1, packungen * 1.25);
+                var schrittO = RundeSchrittweite(Math.Max(10, packungen * 1.25), 5);
+                uhr.Max = Math.Ceiling(Math.Max(10, packungen * 1.25) / schrittO) * schrittO;
                 uhr.MaxText = uhr.Max.ToString("N0", de);
+                uhr.SkalaSetzen(schrittO, Tausender);
                 uhr.Zonen = new() { (0, uhr.Max, MessuhrStufe.Neutral) };
                 uhr.Erklaerung = "Noch kein Vergleichswert vorhanden";
             }
             return uhr;
+
+            // Skalenbeschriftung kurz halten: 12.000 → "12k", 2.500 → "2,5k"
+            string Tausender(double w) => w >= 1000 ? (w / 1000).ToString("0.#", de) + "k" : w.ToString("0", de);
         }
     }
 }
