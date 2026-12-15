@@ -105,8 +105,7 @@
     </div>
 
     <p class="vorschlag-fuss">
-        Balken = Programm (Höhe = Siegeltemperatur, Breite = übliche Laufzeit pro Tag). Kurve: Gauß-Anpassung nach kleinsten Quadraten · Scheitel @Uhr(fit.Mu), Breite σ = @fit.Sigma.ToString("0.0", de) h ·
-        <span title="Bestimmtheitsmaß: Anteil der Temperaturänderungen, den die Glocke erklärt (1 = perfekt)">R² = @fit.R2.ToString("0.00", de)</span>
+        Balken = Programm (Höhe = Siegeltemperatur, Breite = übliche Laufzeit pro Tag). Glockenkurve: Mittelwert μ = heißeste Zeit um @Uhr(fit.Mu), Standardabweichung σ = @fit.Sigma.ToString("0.0", de) h (so breit ist die heiße Phase).
         @if (Model.HatAnnahmen) {<span> · gestrichelt = Solltemperatur angenommen</span>}
     </p>
 

@@ -223,3 +223,11 @@ Render-Dashboard per User Secrets setzen (Rechtsklick Projekt → „Geheime Ben
   - **Umstellen der Temperatur**: Siegelwerkzeug, neuer Sollwert ≥ 5 K → Minuten bis Ist ±5 °C; Aufheizen vs. Abkühlen,
     Anteil der Abkühlungen, die den Sollwert nicht erreichen.
 - Annahmen in `EnergieAnnahmen` (Standby, Hochrechnung, Strompreis).
+
+## Update 15 – Vereinfachung für die Präsentation
+- **Produktion**: Kennzahlen Packungen, je Tag, Laufzeit, Tempo; Diagramme „Was wurde wann produziert?“, „Wie viel je Programm?“,
+  „Wie schnell je Programm?“. Regression, Energie-Spalten und MSE-Erklärung entfernt. Vorschlag nur noch mit μ und σ.
+- **Energie**: „Energie je Programm“ – kWh und € je Programm, kWh je 1.000 Packungen, Verlauf je Monat. Weg B (Folie),
+  Temperaturspalten und Abweichungen entfernt. „Wo geht Energie verloren?“ nur noch heißer Stillstand (+ Mittagspause) mit einem Balkendiagramm.
+- **Temperatur**: Histogramm, Normalverteilung und Cpk entfernt; je Programm nur „im Ziel“, Mittelwert und Schwankung (σ).
+- Der Code der entfernten Auswertungen liegt in der Git-Historie (Update 12–14).

@@ -1509,3 +1509,4 @@ main table td.mono { white-space: nowrap; }
 .ev-satz strong { font-family: var(--md-schrift-mono); color: var(--md-text); }
 @media (max-width: 767.98px) { .ev-raster { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 575.98px) { .sd-name { font-size: .55rem; } .hm-kopf { font-size: .5rem; } .stilldauer { gap: .2rem; } }
+.ev-raster.ev-einzeln { grid-template-columns: minmax(0, 1fr); max-width: 760px; }

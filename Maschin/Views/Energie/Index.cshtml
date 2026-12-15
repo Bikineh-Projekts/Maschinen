@@ -5,16 +5,16 @@
     ViewData["Title"] = "Energie";
     var de = System.Globalization.CultureInfo.GetCultureInfo("de-DE");
 
-    string Kj(double wert) => wert.ToString("N0", de);
-    string Zahl(double wert, string format = "N1") => wert.ToString(format, de);
-    string Grad(double wert) => wert.ToString("0.0", de) + " °C";
-    string Kelvin(double wert) => (wert > 0 ? "+" : wert < 0 ? "−" : "±") + Math.Abs(wert).ToString("0.0", de) + " K";
-    string Stufe(double betrag) => betrag >= 15 ? "kritisch" : betrag >= EnergieAnnahmen.ToleranzK ? "warnung" : "";
+    // Alle Energiewerte für Laien in kWh (1 kWh = 3.600 kJ) und Euro
+    double Kwh(double kj) => kj / 3600;
+    string KwhText(double kj, string format = "N0") => Kwh(kj).ToString(format, de) + " kWh";
+    string Euro(double kj) => (Kwh(kj) * EnergieAnnahmen.StrompreisEuroKwh).ToString("N0", de) + " €";
+    string Je1000(double? kjJePackung) => kjJePackung is double k ? (k / 3.6).ToString("0.0", de) + " kWh" : "–";
+    string Dauer(double stunden) => stunden.ToString("N1", de) + " h";
 
     var mehrereMaschinen = Model.Zeilen.Select(z => z.MaschinenId).Distinct().Count() > 1;
     string Name(string programm, string maschine) => mehrereMaschinen ? $"{programm} · {maschine}" : programm;
 
-    // Kennzahlen und Diagramme für das gemeinsame Analyse-Partial
     string MonatText(DateTime d) => d.ToString("MMMM yyyy", de);
     var filter = ViewBag.FilterView as FilterModelView;
     var analyse = new AnalyseModel
@@ -22,65 +22,83 @@
         Zeitraum = (Model.Von.Month == Model.Bis.Month && Model.Von.Year == Model.Bis.Year ? MonatText(Model.Von) : $"{MonatText(Model.Von)} – {MonatText(Model.Bis)}")
                    + (string.IsNullOrWhiteSpace(filter?.Programm) ? "" : " · Programm " + filter!.Programm)
     };
-    if (Model.HatDaten)
-    {
-        var kwh = Model.HeizenergieKj / 3600;
-        analyse.Kennzahlen.Add(new Kennzahl { Titel = "Heizstrom (geschätzt)", Wert = Zahl(kwh, "N0") + " kWh", Hinweis = "≈ " + (kwh * EnergieAnnahmen.StrompreisEuroKwh).ToString("N0", de) + " € bei " + EnergieAnnahmen.StrompreisEuroKwh.ToString("0.00", de) + " €/kWh" });
-        analyse.Kennzahlen.Add(new Kennzahl { Titel = "je 1.000 Packungen", Wert = Model.KjJePackung is double p ? Zahl(p / 3.6, "N1") + " kWh" : "–", Hinweis = Model.Packungen.ToString("N0", de) + " Packungen im Zeitraum" });
-        analyse.Kennzahlen.Add(new Kennzahl { Titel = "davon in der Folie", Wert = Model.NutzanteilProzent is double n ? Zahl(n, "N0") + " %" : "–", Hinweis = "der Rest wärmt Werkzeug, Luft und Kühlwasser" });
-        analyse.Kennzahlen.Add(new Kennzahl { Titel = "Temperatur im Ziel", Wert = Model.HatGemesseneTemperatur ? Zahl(Model.AnteilInToleranz, "N0") + " %" : "–", Hinweis = Model.HatGemesseneTemperatur ? "der Zeit höchstens " + EnergieAnnahmen.ToleranzK.ToString("0", de) + " °C neben Soll" : "keine Messung im Zeitraum" });
 
-        // Heizenergie je Monat, eine Säule je Programm
-        var tage = Model.Zeilen.Select(z => z.Tag).Distinct().OrderBy(t => t).ToList();
-        var programme = Model.Programme;
-        analyse.Diagramme.Add(new Diagramm
-        {
-            Titel = "Heizstrom je Monat",
-            Hinweis = "kWh (geschätzt), je Programm",
-            Art = DiagrammArt.Saeulen,
-            Einheit = "kWh",
-            Breit = true,
-            Beschriftungen = tage.Select(t => t.ToString("MMM yyyy", de)).ToList(),
-            Reihen = programme.Select((p, i) => new Reihe
-            {
-                Name = Name(p.Programm, p.Maschine),
-                Farbe = "viz-" + (i % 8 + 1),
-                Werte = tage.Select(t => (double?)Model.Zeilen.Where(z => z.Tag == t && z.Programm == p.Programm && z.Maschine == p.Maschine).Sum(z => z.HeizenergieKj) / 3600).ToList()
-            }).ToList()
-        });
-
-        var mitPackungen = programme.Where(p => p.KjJePackung.HasValue).ToList();
-        analyse.Diagramme.Add(new Diagramm
-        {
-            Titel = "Heizstrom je 1.000 Packungen",
-            Hinweis = "kWh · weniger ist besser",
-            Art = DiagrammArt.BalkenWaagrecht,
-            Einheit = "kWh",
-            Breit = true,
-            Beschriftungen = mitPackungen.Select(p => Name(p.Programm, p.Maschine)).ToList(),
-            Reihen = new List<Reihe>
-            {
-                new() { Name = "kWh je 1.000 Packungen", Farbe = "viz-3", Werte = mitPackungen.Select(p => (double?)Math.Round(p.KjJePackung!.Value / 3.6, 1)).ToList() }
-            }
-        });
-    }
-
-    // ── „Das Wichtigste“ in Alltagssprache ──
     var fazit = new List<Erkenntnis>();
     if (Model.HatDaten)
     {
-        var kwhGesamt = Model.HeizenergieKj / 3600;
+        var programme = Model.Programme;
+        analyse.Kennzahlen.Add(new Kennzahl { Titel = "Heizstrom (geschätzt)", Wert = KwhText(Model.HeizenergieKj), Hinweis = "beide Werkzeuge, nur in der Laufzeit" });
+        analyse.Kennzahlen.Add(new Kennzahl { Titel = "Kosten", Wert = "≈ " + Euro(Model.HeizenergieKj), Hinweis = "bei " + EnergieAnnahmen.StrompreisEuroKwh.ToString("0.00", de) + " €/kWh" });
+        analyse.Kennzahlen.Add(new Kennzahl { Titel = "je 1.000 Packungen", Wert = Je1000(Model.KjJePackung), Hinweis = Model.Packungen.ToString("N0", de) + " Packungen im Zeitraum" });
+        analyse.Kennzahlen.Add(new Kennzahl { Titel = "Programme", Wert = programme.Count.ToString(de), Hinweis = "mit Energiebedarf im Zeitraum" });
+
+        // Heizstrom je Programm (gesamt) – „wer braucht wie viel?“
+        var jeProgramm = programme.Where(p => p.HeizenergieKj > 0).OrderByDescending(p => p.HeizenergieKj).ToList();
+        analyse.Diagramme.Add(new Diagramm
+        {
+            Titel = "Heizstrom je Programm",
+            Hinweis = "kWh im Zeitraum · lange Laufzeit = viel Strom",
+            Art = DiagrammArt.BalkenWaagrecht,
+            Einheit = "kWh",
+            Beschriftungen = jeProgramm.Select(p => Name(p.Programm, p.Maschine)).ToList(),
+            Reihen = new List<Reihe> { new() { Name = "kWh", Farbe = "viz-1", Werte = jeProgramm.Select(p => (double?)Math.Round(Kwh(p.HeizenergieKj), 1)).ToList() } }
+        });
+
+        // Heizstrom je 1.000 Packungen – „wer ist sparsam?“
+        var jePackung = programme.Where(p => p.KjJePackung.HasValue).OrderBy(p => p.KjJePackung).ToList();
+        analyse.Diagramme.Add(new Diagramm
+        {
+            Titel = "Heizstrom je 1.000 Packungen",
+            Hinweis = "kWh · weniger ist sparsamer",
+            Art = DiagrammArt.BalkenWaagrecht,
+            Einheit = "kWh",
+            Beschriftungen = jePackung.Select(p => Name(p.Programm, p.Maschine)).ToList(),
+            Reihen = new List<Reihe> { new() { Name = "kWh je 1.000 Packungen", Farbe = "viz-3", Werte = jePackung.Select(p => (double?)Math.Round(p.KjJePackung!.Value / 3.6, 1)).ToList() } }
+        });
+
+        // Verlauf je Monat, nur wenn mehrere Monate gewählt sind
+        var monate = Model.Zeilen.Select(z => z.Tag).Distinct().OrderBy(t => t).ToList();
+        if (monate.Count > 1)
+        {
+            analyse.Diagramme.Add(new Diagramm
+            {
+                Titel = "Heizstrom je Monat",
+                Hinweis = "kWh, Farbe = Programm",
+                Art = DiagrammArt.Saeulen,
+                Einheit = "kWh",
+                Breit = true,
+                Beschriftungen = monate.Select(t => t.ToString("MMM yyyy", de)).ToList(),
+                Reihen = programme.Select((p, i) => new Reihe
+                {
+                    Name = Name(p.Programm, p.Maschine),
+                    Farbe = "viz-" + (i % 8 + 1),
+                    Werte = monate.Select(t => (double?)Math.Round(Kwh(Model.Zeilen.Where(z => z.Tag == t && z.Programm == p.Programm && z.Maschine == p.Maschine).Sum(z => z.HeizenergieKj)), 1)).ToList()
+                }).ToList()
+            });
+        }
+
+        // ── „Das Wichtigste“ ──
         fazit.Add(new Erkenntnis
         {
-            Zahl = "≈ " + (kwhGesamt * EnergieAnnahmen.StrompreisEuroKwh).ToString("N0", de) + " €", ZahlText = "Heizstrom",
-            Titel = $"{analyse.Zeitraum}: etwa {kwhGesamt.ToString("N0", de)} kWh für die Heizungen",
-            Text = $"Geschätzt aus Werkzeugtemperatur und Laufzeit (keine Strommessung), bei {EnergieAnnahmen.StrompreisEuroKwh.ToString("0.00", de)} €/kWh. Nur etwa {(Model.NutzanteilProzent ?? 0).ToString("0", de)} % davon landen als Wärme in der Folie."
+            Zahl = "≈ " + Euro(Model.HeizenergieKj), ZahlText = "Heizstrom",
+            Titel = $"{analyse.Zeitraum}: etwa {KwhText(Model.HeizenergieKj)} für die Heizungen",
+            Text = $"Geschätzt aus Werkzeugtemperatur und Laufzeit – es gibt keinen Stromzähler an der Maschine. Im Schnitt {Je1000(Model.KjJePackung)} je 1.000 Packungen."
         });
-        var jePackung = Model.Programme.Where(p => p.KjJePackung.HasValue && p.Packungen >= 500).OrderBy(p => p.KjJePackung).ToList();
-        if (jePackung.Count >= 2)
+        var groesster = jeProgramm.FirstOrDefault();
+        if (groesster != null && Model.HeizenergieKj > 0 && jeProgramm.Count >= 2)
         {
-            var sparsam = jePackung.First();
-            var teuer = jePackung.Last();
+            fazit.Add(new Erkenntnis
+            {
+                Zahl = (groesster.HeizenergieKj * 100 / Model.HeizenergieKj).ToString("0", de) + " %", ZahlText = "des Heizstroms",
+                Titel = $"Größter Verbraucher: {Name(groesster.Programm, groesster.Maschine)}",
+                Text = $"{Name(groesster.Programm, groesster.Maschine)} brauchte {KwhText(groesster.HeizenergieKj)} – vor allem, weil es am längsten lief ({Dauer(groesster.Betriebsstunden)})."
+            });
+        }
+        var mitMenge = jePackung.Where(p => p.Packungen >= 500).ToList();
+        if (mitMenge.Count >= 2)
+        {
+            var sparsam = mitMenge.First();
+            var teuer = mitMenge.Last();
             var faktor = teuer.KjJePackung!.Value / sparsam.KjJePackung!.Value;
             if (faktor >= 1.3)
             {
@@ -89,27 +107,15 @@
                     Stufe = faktor >= 2 ? ErkenntnisStufe.Mittel : ErkenntnisStufe.Info,
                     Zahl = faktor.ToString("0.0", de) + " ×", ZahlText = "Strom je Packung",
                     Titel = $"{Name(teuer.Programm, teuer.Maschine)} braucht pro Packung am meisten",
-                    Text = $"{Name(teuer.Programm, teuer.Maschine)}: {(teuer.KjJePackung.Value / 3.6).ToString("0.0", de)} kWh je 1.000 Packungen, {Name(sparsam.Programm, sparsam.Maschine)} nur {(sparsam.KjJePackung.Value / 3.6).ToString("0.0", de)} kWh. Grund: heißere Werkzeuge oder weniger Packungen pro Stunde.",
-                    Tun = $"Bei {teuer.Programm} prüfen, ob die Solltemperatur so hoch sein muss und ob die Maschine lange ohne Produktion heiß steht."
+                    Text = $"{Je1000(teuer.KjJePackung)} je 1.000 Packungen, {Name(sparsam.Programm, sparsam.Maschine)} nur {Je1000(sparsam.KjJePackung)}. Grund: heißere Werkzeuge oder weniger Packungen pro Stunde.",
+                    Tun = $"Bei {teuer.Programm} prüfen, ob die Solltemperatur so hoch sein muss."
                 });
             }
-        }
-        if (Model.HatGemesseneTemperatur)
-        {
-            var anteil = Model.AnteilInToleranz;
-            fazit.Add(new Erkenntnis
-            {
-                Stufe = anteil >= 90 ? ErkenntnisStufe.Gut : anteil >= 70 ? ErkenntnisStufe.Mittel : ErkenntnisStufe.Schlecht,
-                Zahl = anteil.ToString("0", de) + " %", ZahlText = "der Zeit im Ziel",
-                Titel = anteil >= 90 ? "Temperaturen meist im Ziel" : "Temperaturen oft neben dem Sollwert",
-                Text = $"Im Schnitt liegen die Werkzeuge {Model.MittelAbsAbweichung.ToString("0.0", de)} °C neben dem Sollwert. Abweichungen kosten Energie oder Qualität.",
-                Tun = anteil >= 90 ? null : "Details je Werkzeug und Programm auf der Seite Temperatur ansehen."
-            });
         }
     }
 }
 
-<h1>Energie</h1>
+<h1>Energie je Programm</h1>
 
 @await Html.PartialAsync("_MonatsFilter", "Energie")
 
@@ -129,160 +135,74 @@
 else
 {
     <p class="seiten-einleitung">
-        Geschätzter Energiebedarf der Heizungen von Form- und Siegelwerkzeug je Monat und Programm, dazu die Temperaturen und ihre Abweichung vom Sollwert.
-        Es gibt keine Strommessung – die Werte sind eine Abschätzung (Rechenweg unten unter „Alle Zahlen“).
-        @if (Model.HatGeschaetzteTemperatur)
-        {
-            <br /><span class="geschaetzt">≈ = in diesem Monat keine Temperatur gemessen, gerechnet mit dem Mittelwert der Maschine.</span>
-        }
+        Wie viel Strom brauchen die Heizungen von Form- und Siegelwerkzeug – je Programm und je Packung?
+        Es gibt keinen Stromzähler an der Maschine, deshalb sind alle Werte eine Schätzung (Rechenweg unten).
     </p>
 
     @await Html.PartialAsync("_Fazit", fazit)
 
-    @await Html.PartialAsync("_Verluste", Model.Verlust)
-
     @await Html.PartialAsync("_Analyse", analyse)
 
+    @await Html.PartialAsync("_Verluste", Model.Verlust)
+
     <details class="fachdetails">
-        <summary>Alle Zahlen: je Programm, je Monat und Rechenweg <small>– Tabellen</small></summary>
+        <summary>Alle Zahlen je Programm und Rechenweg <small>– Tabelle</small></summary>
         <div class="fachdetails-inhalt">
-
-    <h2 class="abschnitt mt-2">Je Programm im Zeitraum</h2>
-    <div class="tabelle-karte mb-4">
-        <div class="table-responsive">
-            <table class="table">
-                <thead>
-                    <tr>
-                        <th>Programm</th>
-                        <th>Maschine</th>
-                        <th>Laufzeit</th>
-                        <th>Packungen</th>
-                        <th>Heizenergie</th>
-                        <th>je Packung</th>
-                        <th>Formwerkzeug Ist / Soll</th>
-                        <th>Siegelwerkzeug Ist / Soll</th>
-                        <th>Ø Abweichung</th>
-                        <th>max. Abweichung</th>
-                        <th>in ±@EnergieAnnahmen.ToleranzK.ToString("0", de) K</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var p in Model.Programme)
-                    {
-                        <tr>
-                            <td class="fw-semibold">@p.Programm</td>
-                            <td>@p.Maschine</td>
-                            <td class="mono">@Zahl(p.Betriebsstunden) h</td>
-                            <td class="mono">@p.Packungen.ToString("N0", de)</td>
-                            <td class="mono">@Kj(p.HeizenergieKj) kJ</td>
-                            <td class="mono">@(p.KjJePackung is double kp ? Zahl(kp) + " kJ" : "–")</td>
-                            @if (p.Messwerte > 0)
+            <div class="tabelle-karte mb-4">
+                <div class="table-responsive">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>Programm</th>
+                                <th>Maschine</th>
+                                <th>Laufzeit</th>
+                                <th>Packungen</th>
+                                <th>Heizstrom</th>
+                                <th>Kosten</th>
+                                <th>je 1.000 Packungen</th>
+                                <th>Ø Temperatur Form / Siegel</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var p in Model.Programme)
                             {
-                                <td class="mono">@Grad(p.Ist1) / @Grad(p.Soll1) <span class="abw @Stufe(Math.Abs(p.Ist1 - p.Soll1))">@Kelvin(p.Ist1 - p.Soll1)</span></td>
-                                <td class="mono">@Grad(p.Ist2) / @Grad(p.Soll2) <span class="abw @Stufe(Math.Abs(p.Ist2 - p.Soll2))">@Kelvin(p.Ist2 - p.Soll2)</span></td>
-                                <td class="mono"><span class="abw @Stufe(p.MittelAbsAbweichung)">@Zahl(p.MittelAbsAbweichung) K</span></td>
-                                <td class="mono">@Zahl(p.MaxAbsAbweichung) K</td>
-                                <td class="mono">@Zahl(p.AnteilInToleranz, "N0") %</td>
+                                var form = p.Messwerte > 0 ? p.Ist1 : p.ErsatzIst1;
+                                var siegel = p.Messwerte > 0 ? p.Ist2 : p.ErsatzIst2;
+                                <tr>
+                                    <td class="fw-semibold">@p.Programm</td>
+                                    <td>@p.Maschine</td>
+                                    <td class="mono">@Dauer(p.Betriebsstunden)</td>
+                                    <td class="mono">@p.Packungen.ToString("N0", de)</td>
+                                    <td class="mono fw-semibold">@KwhText(p.HeizenergieKj, "N1")</td>
+                                    <td class="mono">@Euro(p.HeizenergieKj)</td>
+                                    <td class="mono">@Je1000(p.KjJePackung)</td>
+                                    <td class="mono @(p.Messwerte > 0 ? "" : "geschaetzt")">
+                                        @(form is double f && siegel is double s ? $"{(p.Messwerte > 0 ? "" : "≈ ")}{f.ToString("0", de)} / {s.ToString("0", de)} °C" : "–")
+                                    </td>
+                                </tr>
                             }
-                            else
-                            {
-                                <td class="mono geschaetzt" title="Im Monat nicht gemessen – Mittelwert der Maschine">@(p.ErsatzIst1 is double e1 ? "≈ " + Grad(e1) : "–")</td>
-                                <td class="mono geschaetzt" title="Im Monat nicht gemessen – Mittelwert der Maschine">@(p.ErsatzIst2 is double e2 ? "≈ " + Grad(e2) : "–")</td>
-                                <td>–</td><td>–</td><td>–</td>
-                            }
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        </div>
-    </div>
-
-    <h2 class="abschnitt">Je Monat und Programm</h2>
-    <div class="tabelle-karte mb-4">
-        <div class="table-responsive">
-            <table class="table">
-                <thead>
-                    <tr>
-                        <th>Monat</th>
-                        <th>Maschine</th>
-                        <th>Programm</th>
-                        <th>Produktionstage</th>
-                        <th>Laufzeit</th>
-                        <th>Takte</th>
-                        <th>Packungen</th>
-                        <th>Formwerkzeug Ø Ist / Soll</th>
-                        <th>Siegelwerkzeug Ø Ist / Soll</th>
-                        <th>Ø Abweichung</th>
-                        <th>Heizenergie</th>
-                        <th>Wärme Folie</th>
-                        <th>je Packung</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var z in Model.Zeilen)
-                    {
-                        <tr>
-                            <td>@MonatText(z.Tag)</td>
-                            <td>@z.Maschine</td>
-                            <td>@z.Programm</td>
-                            <td class="mono">@z.ProduktionsTage</td>
-                            <td class="mono">@(z.BetriebsSekunden > 0 ? Zahl(z.Betriebsstunden) + " h" : "–")</td>
-                            <td class="mono">@z.Takte.ToString("N0", de)</td>
-                            <td class="mono">@z.Packungen.ToString("N0", de)</td>
-                            @if (z.HatTemperatur)
-                            {
-                                <td class="mono">@Grad(z.Ist1) / @Grad(z.Soll1) <span class="abw @Stufe(Math.Abs(z.Abweichung1))">@Kelvin(z.Abweichung1)</span></td>
-                                <td class="mono">@Grad(z.Ist2) / @Grad(z.Soll2) <span class="abw @Stufe(Math.Abs(z.Abweichung2))">@Kelvin(z.Abweichung2)</span></td>
-                                <td class="mono"><span class="abw @Stufe(z.MittelAbsAbweichung)">@Zahl(z.MittelAbsAbweichung) K</span></td>
-                            }
-                            else
-                            {
-                                <td class="mono geschaetzt" title="Im Monat nicht gemessen – Mittelwert der Maschine">@(z.ErsatzIst1 is double e1 ? "≈ " + Grad(e1) : "–")</td>
-                                <td class="mono geschaetzt" title="Im Monat nicht gemessen – Mittelwert der Maschine">@(z.ErsatzIst2 is double e2 ? "≈ " + Grad(e2) : "–")</td>
-                                <td>–</td>
-                            }
-                            @if (z.EnergieBerechenbar && z.BetriebsSekunden > 0)
-                            {
-                                <td class="mono">@Kj(z.HeizenergieKj) kJ</td>
-                                <td class="mono" title="@(z.AbzugGeschaetzt ? "Abzuglänge angenommen" : "Abzuglänge " + (z.AbzugM * 1000).ToString("0", de) + " mm")">@(Kj(z.FolienwaermeKj) + " kJ" + (z.AbzugGeschaetzt ? "*" : ""))</td>
-                            }
-                            else
-                            {
-                                <td>–</td><td>–</td>
-                            }
-                            <td class="mono">@(z.KjJePackung is double kz ? Zahl(kz) + " kJ" : "–")</td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        </div>
-    </div>
-
-    <section id="rechenweg" class="rechenweg">
-        <h2 class="abschnitt">Rechenweg</h2>
-        <div class="rechenweg-inhalt">
-            <div>
-                <h3>Weg A – Heizenergie (Gesamtaufwand)</h3>
-                <p class="formel">E = Σ P<sub>Nenn</sub> · (T<sub>Ist</sub> − @EnergieAnnahmen.Umgebung.ToString("0", de) °C) / (@EnergieAnnahmen.VolllastTemperatur.ToString("0", de) °C − @EnergieAnnahmen.Umgebung.ToString("0", de) °C) · Δt</p>
-                <p>Je wärmer ein Werkzeug gehalten wird, desto länger läuft seine Heizung. Δt ist die Laufzeit aus den Leistungsdaten (Zeit zwischen zwei Takten; Lücken über @EnergieAnnahmen.MaxLueckeMinuten.ToString("0", de) Min. = Stillstand). 1 kWh = 3.600 kJ.</p>
+                        </tbody>
+                    </table>
+                </div>
             </div>
-            <div>
-                <h3>Weg B – Wärme in der Folie (Nutzwärme)</h3>
-                <p class="formel">Q = Takte · Breite · Abzuglänge · Dicke · ρ · c · (T<sub>Ist</sub> − @EnergieAnnahmen.Umgebung.ToString("0", de) °C)</p>
-                <p>Nur die Wärme, die tatsächlich in Unter- und Oberfolie geht. Der Rest von Weg A geht über Werkzeug, Luft und Kühlwasser verloren. * = Abzuglänge angenommen.</p>
-            </div>
-            <div>
-                <h3>Annahmen</h3>
-                <dl class="annahmen">
-                    <dt>Heizleistung</dt><dd>Form @EnergieAnnahmen.HeizleistungFormKw.ToString("0.0", de) kW · Siegel @EnergieAnnahmen.HeizleistungSiegelKw.ToString("0.0", de) kW</dd>
-                    <dt>Folienbreite</dt><dd>@((EnergieAnnahmen.FolienbreiteM * 1000).ToString("0", de)) mm (VARIOVAC: 320–560 mm)</dd>
-                    <dt>Unterfolie</dt><dd>PA/PE @((EnergieAnnahmen.UnterfolieDickeM * 1e6).ToString("0", de)) µm · @EnergieAnnahmen.UnterfolieWaerme.ToString("0.0", de) kJ/(kg·K)</dd>
-                    <dt>Oberfolie</dt><dd>PET/PE @((EnergieAnnahmen.OberfolieDickeM * 1e6).ToString("0", de)) µm · @EnergieAnnahmen.OberfolieWaerme.ToString("0.0", de) kJ/(kg·K)</dd>
-                </dl>
-                <p class="text-muted small mb-0">VARIOVAC nennt keine Heizleistung. Echte Werte vom Typenschild in <code>EnergieAnnahmen</code> eintragen.</p>
-            </div>
-        </div>
-    </section>
+
+            <section id="rechenweg" class="rechenweg">
+                <h2 class="abschnitt">So wird geschätzt</h2>
+                <div class="rechenweg-inhalt">
+                    <div>
+                        <h3>Heizstrom</h3>
+                        <p>Je heißer ein Werkzeug gehalten wird, desto länger läuft seine Heizung. Angenommen: @EnergieAnnahmen.HeizleistungFormKw.ToString("0", de) kW je Werkzeug, die bei @EnergieAnnahmen.VolllastTemperatur.ToString("0", de) °C voll laufen. Beispiel: bei 160 °C ≈ @EnergieAnnahmen.Heizleistung(EnergieAnnahmen.HeizleistungSiegelKw, 160).ToString("0.0", de) kW. Mal Laufzeit = kWh.</p>
+                    </div>
+                    <div>
+                        <h3>Laufzeit</h3>
+                        <p>Nur die Zeit, in der getaktet wurde. Pausen über @EnergieAnnahmen.MaxLueckeMinuten.ToString("0", de) Min. zählen hier nicht – sie stehen oben unter „Wo geht Energie verloren?“.</p>
+                    </div>
+                    <div>
+                        <h3>Annahmen</h3>
+                        <p>Heizleistung und Strompreis (@EnergieAnnahmen.StrompreisEuroKwh.ToString("0.00", de) €/kWh) sind Annahmen. ≈ = im Zeitraum keine Temperatur gemessen, Mittelwert der Maschine verwendet. Echte Werte vom Typenschild in <code>EnergieAnnahmen</code> eintragen.</p>
+                    </div>
+                </div>
+            </section>
         </div>
     </details>
 }
