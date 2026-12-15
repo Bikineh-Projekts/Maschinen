@@ -1054,6 +1054,12 @@ main .hf-badge { border-radius: var(--md-radius) !important; }
 /* ==========================================================================
    Smartphone & Tablet: Tabellen unter 768 px als Karten
    ========================================================================== */
+@media (min-width: 1200px) and (max-width: 1439.98px) {
+    .hauptnav ul { gap: .85rem; }
+    .hauptnav a { font-size: .9rem; }
+    .kopf-innen { gap: 1.5rem; }
+}
+
 @media (max-width: 767.98px) {
 
     main.container-fluid { padding-left: .75rem; padding-right: .75rem; }
@@ -1166,4 +1172,42 @@ main .hf-badge { border-radius: var(--md-radius) !important; }
     #nachOben { right: .9rem; bottom: .9rem; }
     .fuss .tastatur-tipp { display: none; }
     .fuss-innen { padding: 0 .75rem; }
+}
+
+/* ==========================================================================
+   Energie
+   ========================================================================== */
+.seiten-einleitung { color: var(--md-text-2); max-width: 62rem; margin: -.25rem 0 1rem; }
+.abw { font-size: .82em; margin-left: .35rem; color: var(--md-text-3); white-space: nowrap; }
+.abw.warnung { color: var(--status-warnung-text); font-weight: 600; }
+.abw.kritisch { color: var(--status-kritisch-text); font-weight: 600; }
+main table td.mono { white-space: nowrap; }
+
+.rechenweg { margin-top: 1.5rem; }
+.rechenweg-inhalt {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0;
+    background: var(--md-flaeche);
+    border: 1px solid var(--md-rand);
+    border-radius: var(--md-radius);
+}
+.rechenweg-inhalt > div { padding: .9rem 1.1rem; font-size: .9rem; color: var(--md-text-2); }
+.rechenweg-inhalt > div + div { border-left: 1px solid var(--md-rand-leise); }
+.rechenweg h3 { font-size: .95rem; margin: 0 0 .5rem !important; color: var(--md-text); }
+.rechenweg p { margin: 0 0 .5rem; }
+.formel {
+    font-family: var(--md-schrift-mono);
+    font-size: .84rem;
+    color: var(--md-text);
+    background: var(--md-flaeche-2);
+    border-left: 2px solid var(--md-akzent);
+    padding: .45rem .6rem;
+}
+.annahmen { display: grid; grid-template-columns: auto 1fr; gap: .2rem .8rem; margin: 0 0 .5rem; }
+.annahmen dt { font-family: var(--md-schrift-eng); font-weight: 600; color: var(--md-text-2); }
+.annahmen dd { margin: 0; font-family: var(--md-schrift-mono); font-size: .84rem; color: var(--md-text); }
+@media (max-width: 991.98px) {
+    .rechenweg-inhalt { grid-template-columns: 1fr; }
+    .rechenweg-inhalt > div + div { border-left: 0; border-top: 1px solid var(--md-rand-leise); }
 }

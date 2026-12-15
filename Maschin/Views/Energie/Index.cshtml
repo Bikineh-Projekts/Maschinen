@@ -1,0 +1,218 @@
+@using MaschinenDataein.Models.ModelView
+@model EnergieModelView
+@{
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    ViewData["Title"] = "Energie";
+    var de = System.Globalization.CultureInfo.GetCultureInfo("de-DE");
+
+    string Kj(double wert) => wert.ToString("N0", de);
+    string Zahl(double wert, string format = "N1") => wert.ToString(format, de);
+    string Grad(double wert) => wert.ToString("0.0", de) + " °C";
+    string Kelvin(double wert) => (wert > 0 ? "+" : wert < 0 ? "−" : "±") + Math.Abs(wert).ToString("0.0", de) + " K";
+    string Stufe(double betrag) => betrag >= 15 ? "kritisch" : betrag >= EnergieAnnahmen.ToleranzK ? "warnung" : "";
+
+    var mehrereMaschinen = Model.Zeilen.Select(z => z.MaschinenId).Distinct().Count() > 1;
+    string Name(string programm, string maschine) => mehrereMaschinen ? $"{programm} · {maschine}" : programm;
+
+    // Kennzahlen und Diagramme für das gemeinsame Analyse-Partial
+    var analyse = new AnalyseModel { Zeitraum = $"{Model.Von:dd.MM.yyyy} – {Model.Bis:dd.MM.yyyy}" };
+    if (Model.HatDaten)
+    {
+        analyse.Kennzahlen.Add(new Kennzahl { Titel = "Heizenergie gesamt", Wert = Kj(Model.HeizenergieKj) + " kJ", Hinweis = "≈ " + Zahl(Model.HeizenergieKj / 3600) + " kWh (Weg A)" });
+        analyse.Kennzahlen.Add(new Kennzahl { Titel = "Wärme in der Folie", Wert = Kj(Model.FolienwaermeKj) + " kJ", Hinweis = Model.NutzanteilProzent is double n ? Zahl(n) + " % der Heizenergie (Weg B)" : "Weg B" });
+        analyse.Kennzahlen.Add(new Kennzahl { Titel = "Heizenergie je Packung", Wert = Model.KjJePackung is double p ? Zahl(p) + " kJ" : "–", Hinweis = Model.Packungen.ToString("N0", de) + " Packungen" });
+        analyse.Kennzahlen.Add(new Kennzahl { Titel = "Ø Temperaturabweichung", Wert = Zahl(Model.MittelAbsAbweichung) + " K", Hinweis = Zahl(Model.AnteilInToleranz, "N0") + " % der Werte in ±" + EnergieAnnahmen.ToleranzK.ToString("0", de) + " K" });
+
+        // Heizenergie je Tag, eine Säule je Programm
+        var tage = Model.Zeilen.Select(z => z.Tag).Distinct().OrderBy(t => t).ToList();
+        var programme = Model.Programme;
+        analyse.Diagramme.Add(new Diagramm
+        {
+            Titel = "Heizenergie je Tag",
+            Hinweis = "kJ, je Programm",
+            Art = DiagrammArt.Saeulen,
+            Einheit = "kJ",
+            Breit = true,
+            Beschriftungen = tage.Select(t => t.ToString("dd.MM.", de)).ToList(),
+            Reihen = programme.Select((p, i) => new Reihe
+            {
+                Name = Name(p.Programm, p.Maschine),
+                Farbe = "viz-" + (i % 8 + 1),
+                Werte = tage.Select(t => (double?)Model.Zeilen.Where(z => z.Tag == t && z.Programm == p.Programm && z.Maschine == p.Maschine).Sum(z => z.HeizenergieKj)).ToList()
+            }).ToList()
+        });
+
+        var mitTemperatur = programme.Where(p => p.Betriebsstunden > 0).ToList();
+        analyse.Diagramme.Add(new Diagramm
+        {
+            Titel = "Ø Abweichung Ist – Soll je Programm",
+            Hinweis = "K · positiv = zu warm",
+            Art = DiagrammArt.BalkenWaagrecht,
+            Einheit = "K",
+            Beschriftungen = mitTemperatur.Select(p => Name(p.Programm, p.Maschine)).ToList(),
+            Reihen = new List<Reihe>
+            {
+                new() { Name = "Formwerkzeug", Farbe = "viz-1", Werte = mitTemperatur.Select(p => (double?)Math.Round(p.Ist1 - p.Soll1, 1)).ToList() },
+                new() { Name = "Siegelwerkzeug", Farbe = "viz-2", Werte = mitTemperatur.Select(p => (double?)Math.Round(p.Ist2 - p.Soll2, 1)).ToList() }
+            }
+        });
+
+        var mitPackungen = programme.Where(p => p.KjJePackung.HasValue).ToList();
+        analyse.Diagramme.Add(new Diagramm
+        {
+            Titel = "Heizenergie je Packung",
+            Hinweis = "kJ · weniger ist besser",
+            Art = DiagrammArt.BalkenWaagrecht,
+            Einheit = "kJ",
+            Beschriftungen = mitPackungen.Select(p => Name(p.Programm, p.Maschine)).ToList(),
+            Reihen = new List<Reihe>
+            {
+                new() { Name = "kJ je Packung", Farbe = "viz-3", Werte = mitPackungen.Select(p => (double?)Math.Round(p.KjJePackung!.Value, 1)).ToList() }
+            }
+        });
+    }
+}
+
+<h1>Energie</h1>
+
+@await Html.PartialAsync("_PartialFilter")
+
+@if (ViewBag.Fehler is string fehler)
+{
+    <div class="alert alert-danger">@fehler</div>
+}
+
+@if (!Model.HatDaten)
+{
+    @await Html.PartialAsync("_LeerHinweis", true)
+    if (Model.LetzteDaten is DateTime letzte)
+    {
+        <p class="text-muted mt-2">Die neuesten Temperaturdaten stammen vom <span class="mono">@letzte.ToString("dd.MM.yyyy", de)</span> – Zeitraum entsprechend wählen.</p>
+    }
+}
+else
+{
+    <p class="seiten-einleitung">
+        Geschätzter Energiebedarf der Heizungen von Form- und Siegelwerkzeug je Tag und Programm, dazu die Temperaturen und ihre Abweichung vom Sollwert.
+        Es gibt keine Strommessung – die Werte sind eine Abschätzung (siehe <a href="#rechenweg">Rechenweg</a>).
+    </p>
+
+    @await Html.PartialAsync("_Analyse", analyse)
+
+    <h2 class="abschnitt mt-4">Je Programm im Zeitraum</h2>
+    <div class="tabelle-karte mb-4">
+        <div class="table-responsive">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Programm</th>
+                        <th>Maschine</th>
+                        <th>Laufzeit</th>
+                        <th>Packungen</th>
+                        <th>Heizenergie</th>
+                        <th>je Packung</th>
+                        <th>Formwerkzeug Ist / Soll</th>
+                        <th>Siegelwerkzeug Ist / Soll</th>
+                        <th>Ø Abweichung</th>
+                        <th>max. Abweichung</th>
+                        <th>in ±@EnergieAnnahmen.ToleranzK.ToString("0", de) K</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var p in Model.Programme)
+                    {
+                        <tr>
+                            <td class="fw-semibold">@p.Programm</td>
+                            <td>@p.Maschine</td>
+                            <td class="mono">@Zahl(p.Betriebsstunden) h</td>
+                            <td class="mono">@p.Packungen.ToString("N0", de)</td>
+                            <td class="mono">@Kj(p.HeizenergieKj) kJ</td>
+                            <td class="mono">@(p.KjJePackung is double kp ? Zahl(kp) + " kJ" : "–")</td>
+                            <td class="mono">@Grad(p.Ist1) / @Grad(p.Soll1) <span class="abw @Stufe(Math.Abs(p.Ist1 - p.Soll1))">@Kelvin(p.Ist1 - p.Soll1)</span></td>
+                            <td class="mono">@Grad(p.Ist2) / @Grad(p.Soll2) <span class="abw @Stufe(Math.Abs(p.Ist2 - p.Soll2))">@Kelvin(p.Ist2 - p.Soll2)</span></td>
+                            <td class="mono"><span class="abw @Stufe(p.MittelAbsAbweichung)">@Zahl(p.MittelAbsAbweichung) K</span></td>
+                            <td class="mono">@Zahl(p.MaxAbsAbweichung) K</td>
+                            <td class="mono">@Zahl(p.AnteilInToleranz, "N0") %</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <h2 class="abschnitt">Je Tag und Programm</h2>
+    <div class="tabelle-karte mb-4">
+        <div class="table-responsive">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Tag</th>
+                        <th>Maschine</th>
+                        <th>Programm</th>
+                        <th>Laufzeit</th>
+                        <th>Takte</th>
+                        <th>Packungen</th>
+                        <th>Formwerkzeug Ø Ist / Soll</th>
+                        <th>Siegelwerkzeug Ø Ist / Soll</th>
+                        <th>Ø Abweichung</th>
+                        <th>Heizenergie</th>
+                        <th>Wärme Folie</th>
+                        <th>je Packung</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var z in Model.Zeilen)
+                    {
+                        <tr>
+                            <td class="mono">@z.Tag.ToString("dd.MM.yyyy", de)</td>
+                            <td>@z.Maschine</td>
+                            <td>@z.Programm</td>
+                            <td class="mono">@(z.HatTemperatur ? Zahl(z.Betriebsstunden) + " h" : "–")</td>
+                            <td class="mono">@z.Takte.ToString("N0", de)</td>
+                            <td class="mono">@z.Packungen.ToString("N0", de)</td>
+                            @if (z.HatTemperatur)
+                            {
+                                <td class="mono">@Grad(z.Ist1) / @Grad(z.Soll1) <span class="abw @Stufe(Math.Abs(z.Abweichung1))">@Kelvin(z.Abweichung1)</span></td>
+                                <td class="mono">@Grad(z.Ist2) / @Grad(z.Soll2) <span class="abw @Stufe(Math.Abs(z.Abweichung2))">@Kelvin(z.Abweichung2)</span></td>
+                                <td class="mono"><span class="abw @Stufe(z.MittelAbsAbweichung)">@Zahl(z.MittelAbsAbweichung) K</span></td>
+                                <td class="mono">@Kj(z.HeizenergieKj) kJ</td>
+                                <td class="mono" title="@(z.AbzugGeschaetzt ? "Abzuglänge angenommen" : "Abzuglänge " + (z.AbzugM * 1000).ToString("0", de) + " mm")">@(Kj(z.FolienwaermeKj) + " kJ" + (z.AbzugGeschaetzt ? "*" : ""))</td>
+                            }
+                            else
+                            {
+                                <td>–</td><td>–</td><td>–</td><td>–</td><td>–</td>
+                            }
+                            <td class="mono">@(z.KjJePackung is double kz ? Zahl(kz) + " kJ" : "–")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <section id="rechenweg" class="rechenweg">
+        <h2 class="abschnitt">Rechenweg</h2>
+        <div class="rechenweg-inhalt">
+            <div>
+                <h3>Weg A – Heizenergie (Gesamtaufwand)</h3>
+                <p class="formel">E = Σ P<sub>Nenn</sub> · (T<sub>Ist</sub> − @EnergieAnnahmen.Umgebung.ToString("0", de) °C) / (@EnergieAnnahmen.VolllastTemperatur.ToString("0", de) °C − @EnergieAnnahmen.Umgebung.ToString("0", de) °C) · Δt</p>
+                <p>Je wärmer ein Werkzeug gehalten wird, desto länger läuft seine Heizung. Δt ist die Zeit bis zum nächsten Messwert; Lücken über @EnergieAnnahmen.MaxLueckeMinuten.ToString("0", de) Min. zählen als Stillstand. 1 kWh = 3.600 kJ.</p>
+            </div>
+            <div>
+                <h3>Weg B – Wärme in der Folie (Nutzwärme)</h3>
+                <p class="formel">Q = Takte · Breite · Abzuglänge · Dicke · ρ · c · (T<sub>Ist</sub> − @EnergieAnnahmen.Umgebung.ToString("0", de) °C)</p>
+                <p>Nur die Wärme, die tatsächlich in Unter- und Oberfolie geht. Der Rest von Weg A geht über Werkzeug, Luft und Kühlwasser verloren. * = Abzuglänge angenommen.</p>
+            </div>
+            <div>
+                <h3>Annahmen</h3>
+                <dl class="annahmen">
+                    <dt>Heizleistung</dt><dd>Form @EnergieAnnahmen.HeizleistungFormKw.ToString("0.0", de) kW · Siegel @EnergieAnnahmen.HeizleistungSiegelKw.ToString("0.0", de) kW</dd>
+                    <dt>Folienbreite</dt><dd>@((EnergieAnnahmen.FolienbreiteM * 1000).ToString("0", de)) mm (VARIOVAC: 320–560 mm)</dd>
+                    <dt>Unterfolie</dt><dd>PA/PE @((EnergieAnnahmen.UnterfolieDickeM * 1e6).ToString("0", de)) µm · @EnergieAnnahmen.UnterfolieWaerme.ToString("0.0", de) kJ/(kg·K)</dd>
+                    <dt>Oberfolie</dt><dd>PET/PE @((EnergieAnnahmen.OberfolieDickeM * 1e6).ToString("0", de)) µm · @EnergieAnnahmen.OberfolieWaerme.ToString("0.0", de) kJ/(kg·K)</dd>
+                </dl>
+                <p class="text-muted small mb-0">VARIOVAC nennt keine Heizleistung. Echte Werte vom Typenschild in <code>EnergieAnnahmen</code> eintragen.</p>
+            </div>
+        </div>
+    </section>
+}

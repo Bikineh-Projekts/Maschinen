@@ -13,6 +13,10 @@ Ziel: ein eigenständiges, ruhiges Erscheinungsbild nach Leitwarten-Prinzip (ang
   Störungscode „keine“ wird nicht mehr als Störung angezeigt; Temperaturabweichung setzt den Status auf „Temperaturabweichung“.
 - **Filter:** ein Datumsfeld je Grenze statt drei Auswahllisten.
 - Toleranzen und Grenze für „veraltet“: Konstanten in `MaschinenKachelModelView.cs`.
+- **Neue Seite „Energie“** (`/Energie`): geschätzte Heizenergie (kJ) je Tag, Maschine und Programm, Wärme in der Folie,
+  kJ je Packung, Ø Soll/Ist-Temperaturen und Abweichungen. Keine Strommessung vorhanden – Annahmen (Heizleistung,
+  Folie) stehen in `Models/ModelView/EnergieModelView.cs` (`EnergieAnnahmen`) und auf der Seite unter „Rechenweg“.
+- Tabellen: ruhige Zebra-Streifen, Werte zentriert unter der Spaltenüberschrift, keine Balken in Tabellen.
 
 # Änderungen – Optimierung DbContext & Datenzugriff
 
