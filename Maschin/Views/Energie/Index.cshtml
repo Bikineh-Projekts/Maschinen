@@ -21,7 +21,7 @@
         analyse.Kennzahlen.Add(new Kennzahl { Titel = "Heizenergie gesamt", Wert = Kj(Model.HeizenergieKj) + " kJ", Hinweis = "≈ " + Zahl(Model.HeizenergieKj / 3600) + " kWh (Weg A)" });
         analyse.Kennzahlen.Add(new Kennzahl { Titel = "Wärme in der Folie", Wert = Kj(Model.FolienwaermeKj) + " kJ", Hinweis = Model.NutzanteilProzent is double n ? Zahl(n) + " % der Heizenergie (Weg B)" : "Weg B" });
         analyse.Kennzahlen.Add(new Kennzahl { Titel = "Heizenergie je Packung", Wert = Model.KjJePackung is double p ? Zahl(p) + " kJ" : "–", Hinweis = Model.Packungen.ToString("N0", de) + " Packungen" });
-        analyse.Kennzahlen.Add(new Kennzahl { Titel = "Ø Temperaturabweichung", Wert = Zahl(Model.MittelAbsAbweichung) + " K", Hinweis = Zahl(Model.AnteilInToleranz, "N0") + " % der Werte in ±" + EnergieAnnahmen.ToleranzK.ToString("0", de) + " K" });
+        analyse.Kennzahlen.Add(new Kennzahl { Titel = "Ø Temperaturabweichung", Wert = Model.HatGemesseneTemperatur ? Zahl(Model.MittelAbsAbweichung) + " K" : "–", Hinweis = Model.HatGemesseneTemperatur ? Zahl(Model.AnteilInToleranz, "N0") + " % der Messwerte in ±" + EnergieAnnahmen.ToleranzK.ToString("0", de) + " K" : "keine Messung im Zeitraum" });
 
         // Heizenergie je Tag, eine Säule je Programm
         var tage = Model.Zeilen.Select(z => z.Tag).Distinct().OrderBy(t => t).ToList();
@@ -42,7 +42,7 @@
             }).ToList()
         });
 
-        var mitTemperatur = programme.Where(p => p.Betriebsstunden > 0).ToList();
+        var mitTemperatur = programme.Where(p => p.Messwerte > 0).ToList();
         analyse.Diagramme.Add(new Diagramm
         {
             Titel = "Ø Abweichung Ist – Soll je Programm",
@@ -95,6 +95,10 @@ else
     <p class="seiten-einleitung">
         Geschätzter Energiebedarf der Heizungen von Form- und Siegelwerkzeug je Tag und Programm, dazu die Temperaturen und ihre Abweichung vom Sollwert.
         Es gibt keine Strommessung – die Werte sind eine Abschätzung (siehe <a href="#rechenweg">Rechenweg</a>).
+        @if (Model.HatGeschaetzteTemperatur)
+        {
+            <br /><span class="geschaetzt">≈ = an diesem Tag keine Temperatur gemessen, gerechnet mit dem Mittelwert der Maschine.</span>
+        }
     </p>
 
     @await Html.PartialAsync("_Analyse", analyse)
@@ -128,11 +132,20 @@ else
                             <td class="mono">@p.Packungen.ToString("N0", de)</td>
                             <td class="mono">@Kj(p.HeizenergieKj) kJ</td>
                             <td class="mono">@(p.KjJePackung is double kp ? Zahl(kp) + " kJ" : "–")</td>
-                            <td class="mono">@Grad(p.Ist1) / @Grad(p.Soll1) <span class="abw @Stufe(Math.Abs(p.Ist1 - p.Soll1))">@Kelvin(p.Ist1 - p.Soll1)</span></td>
-                            <td class="mono">@Grad(p.Ist2) / @Grad(p.Soll2) <span class="abw @Stufe(Math.Abs(p.Ist2 - p.Soll2))">@Kelvin(p.Ist2 - p.Soll2)</span></td>
-                            <td class="mono"><span class="abw @Stufe(p.MittelAbsAbweichung)">@Zahl(p.MittelAbsAbweichung) K</span></td>
-                            <td class="mono">@Zahl(p.MaxAbsAbweichung) K</td>
-                            <td class="mono">@Zahl(p.AnteilInToleranz, "N0") %</td>
+                            @if (p.Messwerte > 0)
+                            {
+                                <td class="mono">@Grad(p.Ist1) / @Grad(p.Soll1) <span class="abw @Stufe(Math.Abs(p.Ist1 - p.Soll1))">@Kelvin(p.Ist1 - p.Soll1)</span></td>
+                                <td class="mono">@Grad(p.Ist2) / @Grad(p.Soll2) <span class="abw @Stufe(Math.Abs(p.Ist2 - p.Soll2))">@Kelvin(p.Ist2 - p.Soll2)</span></td>
+                                <td class="mono"><span class="abw @Stufe(p.MittelAbsAbweichung)">@Zahl(p.MittelAbsAbweichung) K</span></td>
+                                <td class="mono">@Zahl(p.MaxAbsAbweichung) K</td>
+                                <td class="mono">@Zahl(p.AnteilInToleranz, "N0") %</td>
+                            }
+                            else
+                            {
+                                <td class="mono geschaetzt" title="Nicht gemessen – Mittelwert der Maschine">@(p.ErsatzIst1 is double e1 ? "≈ " + Grad(e1) : "–")</td>
+                                <td class="mono geschaetzt" title="Nicht gemessen – Mittelwert der Maschine">@(p.ErsatzIst2 is double e2 ? "≈ " + Grad(e2) : "–")</td>
+                                <td>–</td><td>–</td><td>–</td>
+                            }
                         </tr>
                     }
                 </tbody>
@@ -167,7 +180,7 @@ else
                             <td class="mono">@z.Tag.ToString("dd.MM.yyyy", de)</td>
                             <td>@z.Maschine</td>
                             <td>@z.Programm</td>
-                            <td class="mono">@(z.HatTemperatur ? Zahl(z.Betriebsstunden) + " h" : "–")</td>
+                            <td class="mono">@(z.BetriebsSekunden > 0 ? Zahl(z.Betriebsstunden) + " h" : "–")</td>
                             <td class="mono">@z.Takte.ToString("N0", de)</td>
                             <td class="mono">@z.Packungen.ToString("N0", de)</td>
                             @if (z.HatTemperatur)
@@ -175,12 +188,21 @@ else
                                 <td class="mono">@Grad(z.Ist1) / @Grad(z.Soll1) <span class="abw @Stufe(Math.Abs(z.Abweichung1))">@Kelvin(z.Abweichung1)</span></td>
                                 <td class="mono">@Grad(z.Ist2) / @Grad(z.Soll2) <span class="abw @Stufe(Math.Abs(z.Abweichung2))">@Kelvin(z.Abweichung2)</span></td>
                                 <td class="mono"><span class="abw @Stufe(z.MittelAbsAbweichung)">@Zahl(z.MittelAbsAbweichung) K</span></td>
+                            }
+                            else
+                            {
+                                <td class="mono geschaetzt" title="Nicht gemessen – Mittelwert der Maschine">@(z.ErsatzIst1 is double e1 ? "≈ " + Grad(e1) : "–")</td>
+                                <td class="mono geschaetzt" title="Nicht gemessen – Mittelwert der Maschine">@(z.ErsatzIst2 is double e2 ? "≈ " + Grad(e2) : "–")</td>
+                                <td>–</td>
+                            }
+                            @if (z.EnergieBerechenbar && z.BetriebsSekunden > 0)
+                            {
                                 <td class="mono">@Kj(z.HeizenergieKj) kJ</td>
                                 <td class="mono" title="@(z.AbzugGeschaetzt ? "Abzuglänge angenommen" : "Abzuglänge " + (z.AbzugM * 1000).ToString("0", de) + " mm")">@(Kj(z.FolienwaermeKj) + " kJ" + (z.AbzugGeschaetzt ? "*" : ""))</td>
                             }
                             else
                             {
-                                <td>–</td><td>–</td><td>–</td><td>–</td><td>–</td>
+                                <td>–</td><td>–</td>
                             }
                             <td class="mono">@(z.KjJePackung is double kz ? Zahl(kz) + " kJ" : "–")</td>
                         </tr>
@@ -196,7 +218,7 @@ else
             <div>
                 <h3>Weg A – Heizenergie (Gesamtaufwand)</h3>
                 <p class="formel">E = Σ P<sub>Nenn</sub> · (T<sub>Ist</sub> − @EnergieAnnahmen.Umgebung.ToString("0", de) °C) / (@EnergieAnnahmen.VolllastTemperatur.ToString("0", de) °C − @EnergieAnnahmen.Umgebung.ToString("0", de) °C) · Δt</p>
-                <p>Je wärmer ein Werkzeug gehalten wird, desto länger läuft seine Heizung. Δt ist die Zeit bis zum nächsten Messwert; Lücken über @EnergieAnnahmen.MaxLueckeMinuten.ToString("0", de) Min. zählen als Stillstand. 1 kWh = 3.600 kJ.</p>
+                <p>Je wärmer ein Werkzeug gehalten wird, desto länger läuft seine Heizung. Δt ist die Laufzeit aus den Leistungsdaten (Zeit zwischen zwei Takten; Lücken über @EnergieAnnahmen.MaxLueckeMinuten.ToString("0", de) Min. = Stillstand). 1 kWh = 3.600 kJ.</p>
             </div>
             <div>
                 <h3>Weg B – Wärme in der Folie (Nutzwärme)</h3>

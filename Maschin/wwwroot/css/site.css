@@ -1178,6 +1178,7 @@ main .hf-badge { border-radius: var(--md-radius) !important; }
    Energie
    ========================================================================== */
 .seiten-einleitung { color: var(--md-text-2); max-width: 62rem; margin: -.25rem 0 1rem; }
+.geschaetzt { color: var(--md-text-3); font-style: italic; }
 .abw { font-size: .82em; margin-left: .35rem; color: var(--md-text-3); white-space: nowrap; }
 .abw.warnung { color: var(--status-warnung-text); font-weight: 600; }
 .abw.kritisch { color: var(--status-kritisch-text); font-weight: 600; }

@@ -38,38 +38,42 @@ namespace MaschinenDataein.Controllers
                 var namen = aktive.ToDictionary(m => m.Id, m => m.Bezeichnung);
                 var ids = filter.MaschinenId > 0 ? new List<long> { filter.MaschinenId } : aktiveIds;
 
-                var zeilen = new Dictionary<(DateTime Tag, long Maschine, int Programm), EnergieZeile>();
+                // Programme mit gleichem Namen (verschiedene PR-Nummern) werden zusammengefasst
+                var zeilen = new Dictionary<(DateTime Tag, long Maschine, string Programm), EnergieZeile>();
+                string ProgrammName(long maschinenId, int prnummer)
+                {
+                    var name = ProgrammnamenHelper.GetName(maschinenId, prnummer);
+                    return string.IsNullOrWhiteSpace(name) ? $"Programm {prnummer}" : name.Trim();
+                }
                 EnergieZeile Zeile(DateTime tag, long maschinenId, int prnummer)
                 {
-                    var schluessel = (tag.Date, maschinenId, prnummer);
+                    var programm = ProgrammName(maschinenId, prnummer);
+                    var schluessel = (tag.Date, maschinenId, programm);
                     if (!zeilen.TryGetValue(schluessel, out var z))
                     {
-                        var name = ProgrammnamenHelper.GetName(maschinenId, prnummer);
                         z = new EnergieZeile
                         {
                             Tag = tag.Date,
                             MaschinenId = maschinenId,
                             Maschine = namen.TryGetValue(maschinenId, out var m) ? m : $"Maschine {maschinenId}",
                             PRnummer = prnummer,
-                            Programm = string.IsNullOrWhiteSpace(name) ? $"Programm {prnummer}" : name.Trim()
+                            Programm = programm
                         };
                         zeilen[schluessel] = z;
                     }
                     return z;
                 }
 
-                // ── 1. Temperaturen: Mittelwerte, Abweichungen, Laufzeit und Heizenergie (Weg A) ──
+                var start = filter.DatumVon.Date;
+                var ende = filter.DatumBis.Date.AddDays(1);
+                var maxLuecke = EnergieAnnahmen.MaxLueckeMinuten * 60;
+
+                // ── 1. Gemessene Temperaturen im Zeitraum: Mittelwerte und Abweichungen ──
                 var temperaturen = _context.Temperaturdaten.AsNoTracking()
                     .ImZeitraum(filter.DatumVon, filter.DatumBis)
                     .FuerAktiveMaschinen(filter.MaschinenId, aktiveIds)
-                    .OrderBy(x => x.MaschinenId).ThenBy(x => x.Timestamp)
                     .Select(x => new { x.MaschinenId, x.Timestamp, x.PRnummer, x.Solltemp1, x.Isstemp1, x.Solltemp2, x.Isstemp2 })
                     .AsAsyncEnumerable();
-
-                long? vorherMaschine = null;
-                DateTime vorherZeit = default;
-                (EnergieZeile Zeile, double Ist1, double Ist2)? vorher = null;
-                var maxLuecke = EnergieAnnahmen.MaxLueckeMinuten * 60;
 
                 await foreach (var t in temperaturen.WithCancellation(ct))
                 {
@@ -92,37 +96,33 @@ namespace MaschinenDataein.Controllers
                         z.MaxAbsAbweichung = Math.Max(z.MaxAbsAbweichung, abw);
                         if (abw <= EnergieAnnahmen.ToleranzK) z.InToleranz++;
                     }
-
-                    // Die Zeit bis zum nächsten Messwert gehört zum vorherigen Messwert (dessen Programm und Temperatur)
-                    if (vorher is { } v && vorherMaschine == t.MaschinenId)
-                    {
-                        var dt = (t.Timestamp - vorherZeit).TotalSeconds;
-                        if (dt > 0 && dt <= maxLuecke)
-                        {
-                            v.Zeile.BetriebsSekunden += dt;
-                            v.Zeile.HeizenergieFormKj += EnergieAnnahmen.Heizleistung(EnergieAnnahmen.HeizleistungFormKw, v.Ist1) * dt;
-                            v.Zeile.HeizenergieSiegelKj += EnergieAnnahmen.Heizleistung(EnergieAnnahmen.HeizleistungSiegelKw, v.Ist2) * dt;
-                        }
-                    }
-
-                    vorher = (z, ist1, ist2);
-                    vorherMaschine = t.MaschinenId;
-                    vorherZeit = t.Timestamp;
                 }
 
-                // ── 2. Takte und Packungen: Differenzen der SPS-Zähler ──
-                var start = filter.DatumVon.Date;
-                var ende = filter.DatumBis.Date.AddDays(1);
+                // ── 2. Ersatztemperatur je Maschine: Mittel aller jemals gemessenen Ist-Werte ──
+                //    (Temperaturen werden nur zeitweise erfasst; ohne Messung am Tag wird damit gerechnet)
+                var ersatz = await _context.Temperaturdaten.AsNoTracking()
+                    .Where(x => ids.Contains(x.MaschinenId))
+                    .GroupBy(x => x.MaschinenId)
+                    .Select(g => new { MaschinenId = g.Key, Ist1 = g.Average(x => (double)x.Isstemp1), Ist2 = g.Average(x => (double)x.Isstemp2) })
+                    .ToListAsync(ct);
+                var ersatzJeMaschine = ersatz.ToDictionary(
+                    e => e.MaschinenId,
+                    e => ((double)SiteHelper.Realistisch((decimal)e.Ist1),
+                          (double)SiteHelper.Realistisch((decimal)e.Ist2 / SiteHelper.Isstemp2Teiler)));
+
+                // ── 3. Laufzeit, Takte und Packungen aus den Leistungsdaten ──
+                //    Laufzeit: Zeit zwischen zwei Datensätzen, wenn dazwischen getaktet wurde und die Lücke ≤ 10 Min. ist.
                 foreach (var id in ids)
                 {
                     var stand = await _context.Leistungsdaten.AsNoTracking()
                         .Where(x => x.MaschinenId == id && x.Timestamp < start)
                         .OrderByDescending(x => x.Timestamp).ThenByDescending(x => x.Id)
-                        .Select(x => new { x.Packungszaeler, x.Maschinentakte })
+                        .Select(x => new { x.Timestamp, x.Packungszaeler, x.Maschinentakte })
                         .FirstOrDefaultAsync(ct);
 
                     int? vorPackungen = stand?.Packungszaeler;
                     int? vorTakte = stand?.Maschinentakte;
+                    DateTime? vorZeit = stand?.Timestamp;
 
                     var werte = await _context.Leistungsdaten.AsNoTracking()
                         .Where(x => x.MaschinenId == id && x.Timestamp >= start && x.Timestamp < ende)
@@ -133,28 +133,44 @@ namespace MaschinenDataein.Controllers
                     foreach (var w in werte)
                     {
                         var z = Zeile(w.Timestamp, id, w.PRnummer);
-                        z.Takte += Delta(vorTakte, w.Maschinentakte);
+                        var takte = Delta(vorTakte, w.Maschinentakte);
+                        z.Takte += takte;
                         z.Packungen += Delta(vorPackungen, w.Packungszaeler);
+
+                        if (vorZeit.HasValue && takte > 0)
+                        {
+                            var dt = (w.Timestamp - vorZeit.Value).TotalSeconds;
+                            if (dt > 0 && dt <= maxLuecke) z.BetriebsSekunden += dt;
+                        }
+
                         vorTakte = w.Maschinentakte;
                         vorPackungen = w.Packungszaeler;
+                        vorZeit = w.Timestamp;
                     }
                 }
 
-                // ── 3. Abzuglänge je Maschine und Programm (Rohwert in 1/10 mm) ──
+                // ── 4. Abzuglänge je Maschine und Programm (Rohwert in 1/10 mm) ──
                 var abzuege = await _context.Abzugsdaten.AsNoTracking()
                     .ImZeitraum(filter.DatumVon, filter.DatumBis)
                     .FuerAktiveMaschinen(filter.MaschinenId, aktiveIds)
                     .GroupBy(x => new { x.MaschinenId, x.PRnummer })
-                    .Select(g => new { g.Key.MaschinenId, g.Key.PRnummer, Mittel = g.Average(x => (double)x.Abzuglaenge) })
+                    .Select(g => new { g.Key.MaschinenId, g.Key.PRnummer, Mittel = g.Average(x => (double)x.Abzuglaenge), Anzahl = g.Count() })
                     .ToListAsync(ct);
+                var abzugJeProgramm = abzuege
+                    .GroupBy(a => (a.MaschinenId, Programm: ProgrammName(a.MaschinenId, a.PRnummer)))
+                    .ToDictionary(g => g.Key, g => g.Sum(a => a.Mittel * a.Anzahl) / Math.Max(1, g.Sum(a => a.Anzahl)));
 
                 foreach (var z in zeilen.Values)
                 {
-                    var a = abzuege.FirstOrDefault(x => x.MaschinenId == z.MaschinenId && x.PRnummer == z.PRnummer);
-                    if (a != null && a.Mittel > 0)
+                    if (abzugJeProgramm.TryGetValue((z.MaschinenId, z.Programm), out var mittel) && mittel > 0)
                     {
-                        z.AbzugM = a.Mittel / 10.0 / 1000.0;
+                        z.AbzugM = mittel / 10.0 / 1000.0;
                         z.AbzugGeschaetzt = false;
+                    }
+                    if (ersatzJeMaschine.TryGetValue(z.MaschinenId, out var e))
+                    {
+                        z.ErsatzIst1 = e.Item1;
+                        z.ErsatzIst2 = e.Item2;
                     }
                 }
 
@@ -183,7 +199,10 @@ namespace MaschinenDataein.Controllers
                             Ist2 = n > 0 ? g.Sum(z => z.SummeIst2) / n : 0,
                             MittelAbsAbweichung = n > 0 ? g.Sum(z => z.SummeAbsAbweichung) / (2.0 * n) : 0,
                             MaxAbsAbweichung = g.Max(z => z.MaxAbsAbweichung),
-                            AnteilInToleranz = n > 0 ? g.Sum(z => z.InToleranz) * 100.0 / (2.0 * n) : 0
+                            AnteilInToleranz = n > 0 ? g.Sum(z => z.InToleranz) * 100.0 / (2.0 * n) : 0,
+                            Messwerte = n,
+                            ErsatzIst1 = g.First().ErsatzIst1,
+                            ErsatzIst2 = g.First().ErsatzIst2
                         };
                     })
                     .OrderByDescending(p => p.HeizenergieKj)

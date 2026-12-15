@@ -70,8 +70,9 @@ namespace MaschinenDataein.Models.ModelView
         public double MaxAbsAbweichung { get; set; }
         public int InToleranz { get; set; }
 
-        public double HeizenergieFormKj { get; set; }
-        public double HeizenergieSiegelKj { get; set; }
+        /// <summary>Mittlere Ist-Temperaturen der Maschine aus allen Messungen – Ersatz, wenn an diesem Tag keine Temperatur gemessen wurde.</summary>
+        public double? ErsatzIst1 { get; set; }
+        public double? ErsatzIst2 { get; set; }
 
         public bool HatTemperatur => Messwerte > 0;
         public double Soll1 => HatTemperatur ? SummeSoll1 / Messwerte : 0;
@@ -86,12 +87,22 @@ namespace MaschinenDataein.Models.ModelView
         public double AnteilInToleranz => HatTemperatur ? InToleranz * 100.0 / (2.0 * Messwerte) : 0;
 
         public double Betriebsstunden => BetriebsSekunden / 3600.0;
+
+        /// <summary>Temperatur, mit der die Energie gerechnet wird: gemessen, sonst Mittelwert der Maschine.</summary>
+        public double? EnergieIst1 => HatTemperatur ? Ist1 : ErsatzIst1;
+        public double? EnergieIst2 => HatTemperatur ? Ist2 : ErsatzIst2;
+        public bool TemperaturGeschaetzt => !HatTemperatur && ErsatzIst1.HasValue;
+        public bool EnergieBerechenbar => EnergieIst1.HasValue && EnergieIst2.HasValue;
+
+        /// <summary>Weg A: Heizenergie beider Werkzeuge während der Laufzeit (kJ).</summary>
+        public double HeizenergieFormKj => EnergieIst1 is double t ? EnergieAnnahmen.Heizleistung(EnergieAnnahmen.HeizleistungFormKw, t) * BetriebsSekunden : 0;
+        public double HeizenergieSiegelKj => EnergieIst2 is double t ? EnergieAnnahmen.Heizleistung(EnergieAnnahmen.HeizleistungSiegelKw, t) * BetriebsSekunden : 0;
         public double HeizenergieKj => HeizenergieFormKj + HeizenergieSiegelKj;
 
         /// <summary>Weg B: Wärme, die die Folie selbst aufnimmt (kJ).</summary>
-        public double FolienwaermeKj => HatTemperatur
-            ? Takte * (EnergieAnnahmen.FolienWaerme(AbzugM, EnergieAnnahmen.UnterfolieDickeM, EnergieAnnahmen.UnterfolieDichte, EnergieAnnahmen.UnterfolieWaerme, Ist1)
-                     + EnergieAnnahmen.FolienWaerme(AbzugM, EnergieAnnahmen.OberfolieDickeM, EnergieAnnahmen.OberfolieDichte, EnergieAnnahmen.OberfolieWaerme, Ist2))
+        public double FolienwaermeKj => EnergieBerechenbar
+            ? Takte * (EnergieAnnahmen.FolienWaerme(AbzugM, EnergieAnnahmen.UnterfolieDickeM, EnergieAnnahmen.UnterfolieDichte, EnergieAnnahmen.UnterfolieWaerme, EnergieIst1!.Value)
+                     + EnergieAnnahmen.FolienWaerme(AbzugM, EnergieAnnahmen.OberfolieDickeM, EnergieAnnahmen.OberfolieDichte, EnergieAnnahmen.OberfolieWaerme, EnergieIst2!.Value))
             : 0;
 
         public double? KjJePackung => Packungen > 0 && HeizenergieKj > 0 ? HeizenergieKj / Packungen : null;
@@ -114,6 +125,10 @@ namespace MaschinenDataein.Models.ModelView
         public double MittelAbsAbweichung { get; set; }
         public double MaxAbsAbweichung { get; set; }
         public double AnteilInToleranz { get; set; }
+        public double? ErsatzIst1 { get; set; }
+        public double? ErsatzIst2 { get; set; }
+        /// <summary>Anzahl Temperatur-Messwerte – 0 heißt: Temperaturen nur geschätzt.</summary>
+        public int Messwerte { get; set; }
         public double? KjJePackung => Packungen > 0 && HeizenergieKj > 0 ? HeizenergieKj / Packungen : null;
     }
 
@@ -127,6 +142,8 @@ namespace MaschinenDataein.Models.ModelView
         public DateTime? LetzteDaten { get; set; }
 
         public bool HatDaten => Zeilen.Any(z => z.HatTemperatur || z.Takte > 0);
+        public bool HatGemesseneTemperatur => Zeilen.Any(z => z.HatTemperatur);
+        public bool HatGeschaetzteTemperatur => Zeilen.Any(z => z.TemperaturGeschaetzt);
         public double HeizenergieKj => Zeilen.Sum(z => z.HeizenergieKj);
         public double FolienwaermeKj => Zeilen.Sum(z => z.FolienwaermeKj);
         public long Packungen => Zeilen.Sum(z => z.Packungen);
