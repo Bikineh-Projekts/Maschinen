@@ -61,8 +61,11 @@
             var p1 = Punkt(Anteil(strich.Wert), r - 9);
             var p2 = Punkt(Anteil(strich.Wert), r - 19);
             var pt = Punkt(Anteil(strich.Wert), r - 28);
-            <line class="strich" x1="@Z(p1.X)" y1="@Z(p1.Y)" x2="@Z(p2.X)" y2="@Z(p2.Y)" />
-            <text class="skala-zahl" x="@Z(pt.X)" y="@Z(pt.Y + 3)" text-anchor="middle">@strich.Text</text>
+            @* <g> umschließt beides: ein <text> direkt im Code-Block würde Razor als eigenes Text-Tag lesen *@
+            <g>
+                <line class="strich" x1="@Z(p1.X)" y1="@Z(p1.Y)" x2="@Z(p2.X)" y2="@Z(p2.Y)" />
+                <text class="skala-zahl" x="@Z(pt.X)" y="@Z(pt.Y + 3)" text-anchor="middle">@strich.Text</text>
+            </g>
         }
 
         @* Sollwert: kleines Dreieck außen am Bogen *@
