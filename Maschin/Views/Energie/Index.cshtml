@@ -139,6 +139,8 @@ else
 
     @await Html.PartialAsync("_Fazit", fazit)
 
+    @await Html.PartialAsync("_Verluste", Model.Verlust)
+
     @await Html.PartialAsync("_Analyse", analyse)
 
     <details class="fachdetails">

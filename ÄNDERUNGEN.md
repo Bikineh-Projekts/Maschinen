@@ -213,3 +213,13 @@ Render-Dashboard per User Secrets setzen (Rechtsklick Projekt → „Geheime Ben
   Vorschlag als Kette Uhrzeit → Programm → Temperatur. Tabellen eingeklappt.
 - Energie: kWh statt kJ, Euro-Schätzung (Annahme 0,25 €/kWh in `EnergieAnnahmen.StrompreisEuroKwh`), kWh je 1.000 Packungen.
   Abweichungsdiagramm entfernt (steht auf der Temperaturseite), Tabellen und Rechenweg eingeklappt.
+
+## Update 14 – Energie: Wo geht Energie verloren?
+- Neuer Abschnitt auf der Seite Energie (`Views/Energie/_Verluste.cshtml`, Modell `Energieverlust`), berechnet im gewählten Zeitraum:
+  - **Heißer Stillstand**: Lücken über 10 min zwischen zwei Takten am selben Tag (bis 4 h). Anteil an der Heizzeit, kWh, €,
+    Ersparnis durch Standby (nach 15 min, 50 K tiefer, 10 min Wiederaufheizen abgezogen) und Hochrechnung aufs Jahr (220 Tage je Maschine).
+  - **Wann**: Wochentag × Uhrzeit als Farbraster; **wie lange**: Häufigkeit nach Dauer.
+  - **Programmwechsel**: Minuten vom letzten Takt des alten bis zum ersten Takt des neuen Programms (Median, Summe).
+  - **Umstellen der Temperatur**: Siegelwerkzeug, neuer Sollwert ≥ 5 K → Minuten bis Ist ±5 °C; Aufheizen vs. Abkühlen,
+    Anteil der Abkühlungen, die den Sollwert nicht erreichen.
+- Annahmen in `EnergieAnnahmen` (Standby, Hochrechnung, Strompreis).

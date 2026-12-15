@@ -87,8 +87,21 @@ namespace MaschinenDataein.Controllers
                 var temperaturen = _context.Temperaturdaten.AsNoTracking()
                     .ImZeitraum(filter.DatumVon, filter.DatumBis)
                     .FuerAktiveMaschinen(filter.MaschinenId, aktiveIds)
+                    .OrderBy(x => x.MaschinenId).ThenBy(x => x.Timestamp)
                     .Select(x => new { x.MaschinenId, x.Timestamp, x.PRnummer, x.Solltemp1, x.Isstemp1, x.Solltemp2, x.Isstemp2 })
                     .AsAsyncEnumerable();
+
+                // Umstellung des Siegelwerkzeugs: neuer Sollwert (≥ 5 K anders) → Minuten, bis Ist ±5 K am neuen Soll ist
+                var verlust = model.Verlust;
+                long? uMaschine = null; DateTime? uZeit = null; double? uSoll = null;
+                (DateTime Start, double Von, double Nach, int Werte)? offen = null;
+                void OffenSchliessen(double? minuten)
+                {
+                    // Sollwerte, die nur kurz anstanden (unter 3 Messwerten), sind Übergänge beim Programmwechsel
+                    if (offen is { } o && (minuten.HasValue || o.Werte >= 3))
+                        verlust.Umstellungen.Add(new Umstellung(uMaschine!.Value, o.Start, o.Von, o.Nach, minuten));
+                    offen = null;
+                }
 
                 await foreach (var t in temperaturen.WithCancellation(ct))
                 {
@@ -100,6 +113,23 @@ namespace MaschinenDataein.Controllers
                     var ist1 = (double)SiteHelper.Temperatur(t.Isstemp1);
                     var soll2 = (double)SiteHelper.Temperatur(t.Solltemp2);
                     var ist2 = (double)SiteHelper.Isstemp2(t.Isstemp2);
+
+                    if (uMaschine != t.MaschinenId) { offen = null; uMaschine = t.MaschinenId; uSoll = null; uZeit = null; }
+                    if (offen is { } of)
+                    {
+                        var minuten = (t.Timestamp - of.Start).TotalMinutes;
+                        if (Math.Abs(soll2 - of.Nach) >= 0.5) OffenSchliessen(null);
+                        else if (Math.Abs(ist2 - of.Nach) <= EnergieAnnahmen.ToleranzK) OffenSchliessen(minuten);
+                        else if (minuten > 90) OffenSchliessen(null);
+                        else offen = (of.Start, of.Von, of.Nach, of.Werte + 1);
+                    }
+                    if (uSoll is double alt && Math.Abs(soll2 - alt) >= EnergieAnnahmen.ToleranzK
+                        && uZeit.HasValue && (t.Timestamp - uZeit.Value).TotalMinutes < 5)
+                    {
+                        offen = (t.Timestamp, alt, soll2, 1);
+                        if (Math.Abs(ist2 - soll2) <= EnergieAnnahmen.ToleranzK) OffenSchliessen(0);
+                    }
+                    uSoll = soll2; uZeit = t.Timestamp;
 
                     var z = Zeile(t.Timestamp, t.MaschinenId, t.PRnummer);
                     z.Messwerte++;
@@ -143,6 +173,13 @@ namespace MaschinenDataein.Controllers
                         .Select(x => new { x.Timestamp, x.Packungszaeler, x.Maschinentakte })
                         .FirstOrDefaultAsync(ct);
 
+                    var maschinenName = namen.TryGetValue(id, out var mn) ? mn : $"Maschine {id}";
+                    var warmhalteKw = ersatzJeMaschine.TryGetValue(id, out var et)
+                        ? EnergieAnnahmen.Heizleistung(EnergieAnnahmen.HeizleistungFormKw, et.Item1) + EnergieAnnahmen.Heizleistung(EnergieAnnahmen.HeizleistungSiegelKw, et.Item2)
+                        : EnergieAnnahmen.Heizleistung(EnergieAnnahmen.HeizleistungFormKw, 100) + EnergieAnnahmen.Heizleistung(EnergieAnnahmen.HeizleistungSiegelKw, 160);
+                    DateTime? letzterTakt = null;
+                    int letztesProgramm = 0;
+
                     int? vorPackungen = stand?.Packungszaeler;
                     int? vorTakte = stand?.Maschinentakte;
                     DateTime? vorZeit = stand?.Timestamp;
@@ -164,7 +201,30 @@ namespace MaschinenDataein.Controllers
                         if (vorZeit.HasValue && takte > 0)
                         {
                             var dt = (w.Timestamp - vorZeit.Value).TotalSeconds;
-                            if (dt > 0 && dt <= maxLuecke) z.BetriebsSekunden += dt;
+                            if (dt > 0 && dt <= maxLuecke)
+                            {
+                                z.BetriebsSekunden += dt;
+                                verlust.ProduktionHinzufuegen(w.Timestamp, maschinenName, dt);
+                            }
+                        }
+
+                        // Heißer Stillstand und Programmwechsel: Lücke zwischen zwei Takten am selben Tag
+                        if (takte > 0)
+                        {
+                            verlust.Maschinentage.Add((id, w.Timestamp.Date));
+                            if (letzterTakt is DateTime lt && lt.Date == w.Timestamp.Date)
+                            {
+                                var luecke = (w.Timestamp - lt).TotalMinutes;
+                                var wechsel = w.PRnummer != letztesProgramm;
+                                if (luecke <= EnergieAnnahmen.MaxStillstandMinuten)
+                                {
+                                    if (luecke > EnergieAnnahmen.MaxLueckeMinuten)
+                                        verlust.StillstandHinzufuegen(new Stillstand(id, lt, luecke, wechsel, warmhalteKw), maschinenName);
+                                    if (wechsel) verlust.Wechsel.Add(luecke);
+                                }
+                            }
+                            letzterTakt = w.Timestamp;
+                            letztesProgramm = w.PRnummer;
                         }
 
                         vorTakte = w.Maschinentakte;

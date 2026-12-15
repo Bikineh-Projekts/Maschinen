@@ -38,6 +38,21 @@ namespace MaschinenDataein.Models.ModelView
         /// <summary>Toleranzband für "in Toleranz" (Kelvin).</summary>
         public const double ToleranzK = 5;
 
+        // ── Verluste: Stillstand und Standby ────────────────────────────────
+        /// <summary>Stillstände länger als das zählen nicht (Maschine vermutlich ausgeschaltet), Minuten.</summary>
+        public const double MaxStillstandMinuten = 240;
+        /// <summary>Vorschlag: nach so vielen Minuten Stillstand auf Standby schalten.</summary>
+        public const double StandbyNachMinuten = 15;
+        /// <summary>Standby: beide Werkzeuge so viel kühler (K).</summary>
+        public const double StandbyAbsenkungK = 50;
+        /// <summary>Zeit zum Wiederaufheizen nach Standby, die nicht als Ersparnis zählt (Minuten).</summary>
+        public const double WiederaufheizenMinuten = 10;
+        /// <summary>Hochrechnung aufs Jahr: Produktionstage je Maschine.</summary>
+        public const double ProduktionstageJeJahr = 220;
+        /// <summary>Leistung, die Standby beider Werkzeuge spart (kW).</summary>
+        public static double StandbyErsparnisKw
+            => (HeizleistungFormKw + HeizleistungSiegelKw) * StandbyAbsenkungK / (VolllastTemperatur - Umgebung);
+
         /// <summary>Heizleistung (kW) bei einer Werkzeugtemperatur: linear zwischen Umgebung (0) und Volllast (Nennleistung).</summary>
         public static double Heizleistung(double nennKw, double istTemperatur)
             => nennKw * Math.Clamp((istTemperatur - Umgebung) / (VolllastTemperatur - Umgebung), 0, 1);
@@ -146,6 +161,7 @@ namespace MaschinenDataein.Models.ModelView
         public List<EnergieProgramm> Programme { get; set; } = new();
         /// <summary>Neuester Temperaturdatensatz – als Hinweis, wenn der Zeitraum leer ist.</summary>
         public DateTime? LetzteDaten { get; set; }
+        public Energieverlust Verlust { get; set; } = new();
 
         public bool HatDaten => Zeilen.Any(z => z.HatTemperatur || z.Takte > 0);
         public bool HatGemesseneTemperatur => Zeilen.Any(z => z.HatTemperatur);
@@ -172,6 +188,93 @@ namespace MaschinenDataein.Models.ModelView
                 var n = Zeilen.Sum(z => z.Messwerte);
                 return n > 0 ? Zeilen.Sum(z => z.InToleranz) * 100.0 / (2.0 * n) : 0;
             }
+        }
+    }
+
+    /// <summary>Ein Stillstand im heißen Zustand: Lücke zwischen zwei Takten über 10 Min. am selben Tag.</summary>
+    public record Stillstand(long MaschinenId, DateTime Start, double Minuten, bool Programmwechsel, double WarmhalteKw);
+
+    /// <summary>Umstellung des Siegelwerkzeugs auf einen neuen Sollwert; Minuten = null, wenn der Wert nicht erreicht wurde.</summary>
+    public record Umstellung(long MaschinenId, DateTime Start, double VonGrad, double NachGrad, double? Minuten)
+    {
+        public bool Aufheizen => NachGrad > VonGrad;
+    }
+
+    /// <summary>
+    /// Wo geht Energie verloren? Heißer Stillstand (Pausen, Warten, Störungen), Programmwechsel und das Umstellen
+    /// der Werkzeugtemperatur – alles aus Leistungs- und Temperaturdaten im gewählten Zeitraum.
+    /// </summary>
+    public class Energieverlust
+    {
+        public double ProduktionsStunden { get; set; }
+        public HashSet<(long, DateTime)> Maschinentage { get; } = new();
+        public List<Stillstand> Stillstaende { get; } = new();
+        /// <summary>Minuten zwischen letztem Takt des alten und erstem Takt des neuen Programms.</summary>
+        public List<double> Wechsel { get; } = new();
+        public List<Umstellung> Umstellungen { get; } = new();
+        /// <summary>Stunden heißer Stillstand je Wochentag (0 = Montag) und Stunde.</summary>
+        public double[,] Wochenraster { get; } = new double[7, 24];
+        /// <summary>Monat + Maschine → (produziert h, heiß ohne Produktion h).</summary>
+        public SortedDictionary<(DateTime Monat, string Maschine), (double Produktion, double Stillstand)> JeMonat { get; } = new();
+
+        public double StillstandStunden => Stillstaende.Sum(s => s.Minuten) / 60;
+        public double AnteilStillstand => ProduktionsStunden + StillstandStunden > 0 ? StillstandStunden * 100 / (ProduktionsStunden + StillstandStunden) : 0;
+        public double StillstandKwh => Stillstaende.Sum(s => s.Minuten / 60 * s.WarmhalteKw);
+        public double StandbyErsparnisKwh => Stillstaende.Sum(s =>
+            Math.Max(0, s.Minuten - EnergieAnnahmen.StandbyNachMinuten - EnergieAnnahmen.WiederaufheizenMinuten) / 60 * EnergieAnnahmen.StandbyErsparnisKw);
+        public double ErsparnisJahrKwh => Maschinentage.Count > 0
+            ? StandbyErsparnisKwh / Maschinentage.Count * EnergieAnnahmen.ProduktionstageJeJahr * Math.Max(1, Maschinentage.Select(m => m.Item1).Distinct().Count())
+            : 0;
+
+        public static double Median(IEnumerable<double> werte)
+        {
+            var l = werte.OrderBy(x => x).ToList();
+            if (l.Count == 0) return 0;
+            return l.Count % 2 == 1 ? l[l.Count / 2] : (l[l.Count / 2 - 1] + l[l.Count / 2]) / 2;
+        }
+
+        public double WechselMedian => Median(Wechsel);
+        public double WechselStunden => Wechsel.Count * WechselMedian / 60;
+        public double? AufheizenMedian => Umstellungen.Any(u => u.Aufheizen && u.Minuten.HasValue) ? Median(Umstellungen.Where(u => u.Aufheizen && u.Minuten.HasValue).Select(u => u.Minuten!.Value)) : null;
+        public double? AbkuehlenMedian => Umstellungen.Any(u => !u.Aufheizen && u.Minuten.HasValue) ? Median(Umstellungen.Where(u => !u.Aufheizen && u.Minuten.HasValue).Select(u => u.Minuten!.Value)) : null;
+        public double AbkuehlenNichtErreicht => Umstellungen.Count(u => !u.Aufheizen) is int n && n > 0 ? Umstellungen.Count(u => !u.Aufheizen && !u.Minuten.HasValue) * 100.0 / n : 0;
+
+        /// <summary>Stunde mit dem meisten heißen Stillstand über alle Wochentage.</summary>
+        public int? SpitzenStunde
+        {
+            get
+            {
+                if (Stillstaende.Count == 0) return null;
+                var best = -1; var max = 0.0;
+                for (var h = 0; h < 24; h++)
+                {
+                    var summe = 0.0;
+                    for (var t = 0; t < 7; t++) summe += Wochenraster[t, h];
+                    if (summe > max) { max = summe; best = h; }
+                }
+                return best >= 0 ? best : null;
+            }
+        }
+
+        public void StillstandHinzufuegen(Stillstand s, string maschine)
+        {
+            Stillstaende.Add(s);
+            for (var t = s.Start; t < s.Start.AddMinutes(s.Minuten); t = t.AddMinutes(5))
+            {
+                var tag = ((int)t.DayOfWeek + 6) % 7;
+                Wochenraster[tag, t.Hour] += 5.0 / 60;
+            }
+            var k = (new DateTime(s.Start.Year, s.Start.Month, 1), maschine);
+            var w = JeMonat.GetValueOrDefault(k);
+            JeMonat[k] = (w.Produktion, w.Stillstand + s.Minuten / 60);
+        }
+
+        public void ProduktionHinzufuegen(DateTime zeit, string maschine, double sekunden)
+        {
+            ProduktionsStunden += sekunden / 3600;
+            var k = (new DateTime(zeit.Year, zeit.Month, 1), maschine);
+            var w = JeMonat.GetValueOrDefault(k);
+            JeMonat[k] = (w.Produktion + sekunden / 3600, w.Stillstand);
         }
     }
 }

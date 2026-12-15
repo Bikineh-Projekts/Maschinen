@@ -1475,3 +1475,37 @@ main table td.mono { white-space: nowrap; }
 .rf-zeit { font-family: var(--md-schrift-mono); font-size: .72rem; color: var(--md-text-3); }
 .rf-temp { font-family: var(--md-schrift-mono); font-size: .8rem; color: var(--viz-2); }
 .vorschlag-kern .mono, .vorschlag-kern strong, .vorschlag-ersparnis { white-space: nowrap; }
+
+/* ==========================================================================
+   Energie: Wo geht Energie verloren?
+   ========================================================================== */
+.fazit-liste { grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
+.ev-raster { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-bottom: 1rem; }
+.ev-karte { background: var(--md-flaeche); border: 1px solid var(--md-rand); border-radius: var(--md-radius); padding: .9rem 1.1rem; min-width: 0; }
+.ev-karte h3 { font-size: .98rem; margin: 0 0 .15rem !important; }
+.ev-hinweis { font-size: .78rem; color: var(--md-text-3); margin: 0 0 .7rem; }
+.hz-zeile { display: grid; grid-template-columns: 5.6rem minmax(0, 1fr) 2.8rem; align-items: center; gap: .5rem; margin-bottom: .45rem; }
+.hz-monat { font-size: .82rem; color: var(--md-text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hz-balken { display: flex; height: 1.55rem; border-radius: var(--md-radius); overflow: hidden; background: var(--md-rand-leise); }
+.hz-balken span { display: flex; align-items: center; justify-content: center; color: #fff; font-family: var(--md-schrift-mono); font-size: .75rem; font-weight: 600; white-space: nowrap; overflow: hidden; }
+.hz-balken .prod { background: var(--viz-1); }
+.hz-balken .leer { background: var(--uhr-schlecht); }
+.hz-anteil { font-family: var(--md-schrift-mono); font-weight: 600; color: var(--uhr-schlecht); text-align: right; font-size: .9rem; }
+.heatmap { display: grid; gap: 2px; }
+.hm-kopf { font-family: var(--md-schrift-mono); font-size: .62rem; color: var(--md-text-3); text-align: center; }
+.hm-tag { font-size: .75rem; color: var(--md-text-2); display: flex; align-items: center; }
+.hm-zelle { aspect-ratio: 1 / 1; border-radius: 2px; background: color-mix(in srgb, var(--uhr-schlecht) calc(var(--a) * 100%), var(--md-rand-leise)); }
+.stilldauer { display: flex; align-items: flex-end; gap: .35rem; height: 150px; }
+.sd-saeule { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; min-width: 0; }
+.sd-bar { width: 100%; background: color-mix(in srgb, var(--uhr-schlecht) 45%, var(--md-flaeche)); border-radius: 2px 2px 0 0; min-height: 2px; }
+.sd-saeule.spitze .sd-bar { background: var(--uhr-schlecht); }
+.sd-n { font-family: var(--md-schrift-mono); font-size: .72rem; color: var(--md-text-2); }
+.sd-name { font-size: .66rem; color: var(--md-text-3); margin-top: .25rem; white-space: nowrap; }
+.ak-zeile { display: grid; grid-template-columns: 6.2rem minmax(0, 1fr) 4.4rem; align-items: center; gap: .5rem; margin-bottom: .6rem; font-size: .88rem; }
+.ak-balken { height: 1.2rem; background: var(--md-rand-leise); border-radius: var(--md-radius); overflow: hidden; }
+.ak-balken span { display: block; height: 100%; }
+.ak-zeile b { font-family: var(--md-schrift-mono); text-align: right; white-space: nowrap; }
+.ev-satz { font-size: .85rem; color: var(--md-text-2); margin: .4rem 0 0; }
+.ev-satz strong { font-family: var(--md-schrift-mono); color: var(--md-text); }
+@media (max-width: 767.98px) { .ev-raster { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 575.98px) { .sd-name { font-size: .55rem; } .hm-kopf { font-size: .5rem; } .stilldauer { gap: .2rem; } }

@@ -1,0 +1,195 @@
+@* Wo geht Energie verloren? Heißer Stillstand, Programmwechsel, Umstellen der Temperatur – Aussagen + einfache Grafiken *@
+@using MaschinenDataein.Models.ModelView
+@model Energieverlust
+@{
+    var de = System.Globalization.CultureInfo.GetCultureInfo("de-DE");
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+    string P(double v) => v.ToString("0.#", inv);
+    string Z(double v, string f = "N0") => v.ToString(f, de);
+    var preis = EnergieAnnahmen.StrompreisEuroKwh;
+    var tageText = Model.Maschinentage.Count == 1 ? "1 Maschinentag" : $"{Model.Maschinentage.Count} Maschinentagen";
+
+    var karten = new List<Erkenntnis>();
+    if (Model.Stillstaende.Count > 0)
+    {
+        var anteil = Model.AnteilStillstand;
+        karten.Add(new Erkenntnis
+        {
+            Stufe = anteil >= 30 ? ErkenntnisStufe.Schlecht : anteil >= 15 ? ErkenntnisStufe.Mittel : ErkenntnisStufe.Gut,
+            Zahl = Z(anteil) + " %", ZahlText = "der Heizzeit ohne Produktion",
+            Titel = anteil >= 15 ? "Die Maschinen stehen oft heiß, ohne zu produzieren" : "Kaum heißer Stillstand",
+            Text = $"An {tageText}: {Z(Model.ProduktionsStunden)} h produziert, {Z(Model.StillstandStunden)} h heiß gestanden (Stillstand über {EnergieAnnahmen.MaxLueckeMinuten:0} min). Das Warmhalten kostet ≈ {Z(Model.StillstandKwh)} kWh ≈ {Z(Model.StillstandKwh * preis)} €.",
+            Tun = Model.StandbyErsparnisKwh >= 1
+                ? $"Heizung nach {EnergieAnnahmen.StandbyNachMinuten:0} min Stillstand automatisch auf Standby ({EnergieAnnahmen.StandbyAbsenkungK:0} °C weniger) – spart hier ≈ {Z(Model.StandbyErsparnisKwh)} kWh, hochgerechnet ≈ {Z(Model.ErsparnisJahrKwh, "N0")} kWh ≈ {Z(Model.ErsparnisJahrKwh * preis)} € im Jahr."
+                : null
+        });
+        if (Model.SpitzenStunde is int h && Model.Stillstaende.Count >= 10)
+        {
+            var pausen = Model.Stillstaende.Count(s => s.Minuten >= 30 && s.Minuten < 45);
+            karten.Add(new Erkenntnis
+            {
+                Stufe = ErkenntnisStufe.Mittel,
+                Zahl = $"{h} Uhr", ZahlText = "die meisten Stillstände",
+                Titel = $"Zwischen {h} und {h + 1} Uhr stehen die Maschinen am längsten heiß",
+                Text = $"{pausen} von {Model.Stillstaende.Count} Stillständen dauerten 30–45 min – typisch für Pausen.",
+                Tun = "Vor der Pause auf Standby schalten und 10 min vor Pausenende wieder hochheizen."
+            });
+        }
+    }
+    if (Model.Wechsel.Count >= 3)
+    {
+        karten.Add(new Erkenntnis
+        {
+            Stufe = Model.WechselMedian >= 15 ? ErkenntnisStufe.Schlecht : Model.WechselMedian >= 5 ? ErkenntnisStufe.Mittel : ErkenntnisStufe.Gut,
+            Zahl = "≈ " + Z(Model.WechselMedian) + " min", ZahlText = "Stillstand je Wechsel",
+            Titel = "Jeder Programmwechsel kostet Zeit",
+            Text = $"{Model.Wechsel.Count} Programmwechsel an {tageText}. Vom letzten Takt des alten bis zum ersten Takt des neuen Programms vergehen im Median {Z(Model.WechselMedian)} min – zusammen ≈ {Z(Model.WechselStunden)} h ohne Produktion.",
+            Tun = "Gleiche Programme am Stück fahren – siehe Reihenfolge-Vorschlag auf der Seite Produktion."
+        });
+    }
+    if (Model.AufheizenMedian is double auf && Model.AbkuehlenMedian is double ab && Model.Umstellungen.Count >= 6)
+    {
+        var faktor = auf > 0.1 ? ab / auf : 0;
+        var nicht = Model.AbkuehlenNichtErreicht;
+        karten.Add(new Erkenntnis
+        {
+            Stufe = faktor >= 1.5 || nicht >= 25 ? ErkenntnisStufe.Mittel : ErkenntnisStufe.Info,
+            Zahl = faktor >= 1.2 ? Z(faktor, "0.0") + " ×" : Z(ab, "0.0") + " min", ZahlText = faktor >= 1.2 ? "langsamer" : "Abkühlen",
+            Titel = faktor >= 1.2 ? "Abkühlen dauert länger als Aufheizen" : "Temperatur wird schnell umgestellt",
+            Text = $"Das Siegelwerkzeug erreicht einen höheren Sollwert im Median nach {Z(auf, "0.0")} min, einen niedrigeren nach {Z(ab, "0.0")} min."
+                   + (nicht >= 10 ? $" In {Z(nicht)} % der Fälle wird der kühlere Wert gar nicht erreicht, bevor wieder umgestellt wird – das Werkzeug läuft dann zu heiß." : ""),
+            Tun = faktor >= 1.2 || nicht >= 25 ? "Im Tagesverlauf möglichst von kühl nach heiß planen – abkühlen lassen in der Pause oder zum Schichtende." : null
+        });
+    }
+}
+
+@if (karten.Count > 0)
+{
+    <section class="verluste mb-4" aria-labelledby="verluste-titel">
+        <h2 class="abschnitt" id="verluste-titel">Wo geht Energie verloren?</h2>
+        <div class="fazit-liste mb-3">
+            @foreach (var e in karten)
+            {
+                <article class="erkenntnis @e.Klasse">
+                    <div class="erkenntnis-zahl"><strong>@e.Zahl</strong><span>@e.ZahlText</span></div>
+                    <div class="erkenntnis-text">
+                        <h3><i class="bi @e.Icon" aria-hidden="true"></i> @e.Titel</h3>
+                        <p>@e.Text</p>
+                        @if (e.Tun != null)
+                        {
+                            <p class="erkenntnis-tun"><i class="bi bi-arrow-right-circle" aria-hidden="true"></i> <strong>Was tun?</strong> @e.Tun</p>
+                        }
+                    </div>
+                </article>
+            }
+        </div>
+
+        <div class="ev-raster">
+            @if (Model.JeMonat.Count > 0 && Model.Stillstaende.Count > 0)
+            {
+                var max = Math.Max(0.1, Model.JeMonat.Values.Max(v => v.Produktion + v.Stillstand));
+                var mehrereMonate = Model.JeMonat.Keys.Select(k => k.Monat).Distinct().Count() > 1;
+                <div class="ev-karte">
+                    <h3>Heizzeit: produziert oder nur warm?</h3>
+                    <p class="ev-hinweis">Stunden · rechts: Anteil ohne Produktion</p>
+                    @foreach (var (k, v) in Model.JeMonat)
+                    {
+                        var anteil = v.Produktion + v.Stillstand > 0 ? v.Stillstand * 100 / (v.Produktion + v.Stillstand) : 0;
+                        <div class="hz-zeile">
+                            <span class="hz-monat">@(mehrereMonate ? k.Monat.ToString("MMM yy", de) + " · " : "")@k.Maschine.Replace("Maschine-", "M")</span>
+                            <div class="hz-balken" role="img" aria-label="@($"{k.Maschine}: {v.Produktion:0} h produziert, {v.Stillstand:0} h ohne Produktion")">
+                                <span class="prod" style="width:@P(v.Produktion / max * 100)%">@(v.Produktion / max >= 0.12 ? Z(v.Produktion) + " h" : "")</span>
+                                <span class="leer" style="width:@P(v.Stillstand / max * 100)%">@(v.Stillstand / max >= 0.12 ? Z(v.Stillstand) + " h" : "")</span>
+                            </div>
+                            <span class="hz-anteil">@Z(anteil) %</span>
+                        </div>
+                    }
+                    <div class="zielbalken-legende mt-2">
+                        <span><i style="background:var(--viz-1)"></i>produziert</span>
+                        <span><i style="background:var(--uhr-schlecht)"></i>heiß, ohne Produktion</span>
+                    </div>
+                </div>
+            }
+
+            @if (Model.Stillstaende.Count >= 5)
+            {
+                // Stunden mit Daten eingrenzen
+                int von = 23, bis = 0;
+                for (var h = 0; h < 24; h++) for (var t = 0; t < 7; t++) if (Model.Wochenraster[t, h] > 0) { von = Math.Min(von, h); bis = Math.Max(bis, h); }
+                var tage = new[] { "Mo", "Di", "Mi", "Do", "Fr", "Sa", "So" };
+                var zeilen = Enumerable.Range(0, 7).Where(t => t < 5 || Enumerable.Range(0, 24).Any(h => Model.Wochenraster[t, h] > 0)).ToList();
+                var hmax = 0.0;
+                for (var h = von; h <= bis; h++) foreach (var t in zeilen) hmax = Math.Max(hmax, Model.Wochenraster[t, h]);
+                <div class="ev-karte">
+                    <h3>Wann stehen die Maschinen heiß?</h3>
+                    <p class="ev-hinweis">Wochentag × Uhrzeit · je dunkler, desto mehr Stillstand</p>
+                    <div class="heatmap" style="grid-template-columns:1.8rem repeat(@(bis - von + 1), minmax(0, 1fr))">
+                        <div></div>
+                        @for (var h = von; h <= bis; h++)
+                        {
+                            <div class="hm-kopf">@(h % 2 == 0 ? h.ToString() : "")</div>
+                        }
+                        @foreach (var t in zeilen)
+                        {
+                            <div class="hm-tag">@tage[t]</div>
+                            @for (var h = von; h <= bis; h++)
+                            {
+                                var wert = Model.Wochenraster[t, h];
+                                <div class="hm-zelle" style="--a:@P(hmax > 0 ? wert / hmax : 0)" title="@tage[t] @h–@(h + 1) Uhr: @Z(wert, "0.0") h"></div>
+                            }
+                        }
+                    </div>
+                </div>
+            }
+
+            @if (Model.Stillstaende.Count >= 5)
+            {
+                var klassen = new (string Name, double Von, double Bis)[] { ("10–15", 10, 15), ("15–20", 15, 20), ("20–30", 20, 30), ("30–45", 30, 45), ("45–60", 45, 60), ("1–1,5 h", 60, 90), ("1,5–2 h", 90, 120), ("2–3 h", 120, 180), ("3–4 h", 180, 241) };
+                var anzahlen = klassen.Select(k => Model.Stillstaende.Count(s => s.Minuten >= k.Von && s.Minuten < k.Bis)).ToList();
+                var amax = Math.Max(1, anzahlen.Max());
+                var spitze = anzahlen.IndexOf(anzahlen.Max());
+                <div class="ev-karte">
+                    <h3>Wie lange dauern die Stillstände?</h3>
+                    <p class="ev-hinweis">Anzahl je Dauer (Minuten) · dunkel: am häufigsten</p>
+                    <div class="stilldauer">
+                        @for (var i = 0; i < klassen.Length; i++)
+                        {
+                            <div class="sd-saeule @(i == spitze ? "spitze" : "")">
+                                <span class="sd-n">@anzahlen[i]</span>
+                                <span class="sd-bar" style="height:@P(anzahlen[i] * 100.0 / amax)%"></span>
+                                <span class="sd-name">@klassen[i].Name</span>
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+
+            @if (Model.AufheizenMedian is double a2 && Model.AbkuehlenMedian is double b2)
+            {
+                var m = Math.Max(a2, b2) * 1.25;
+                <div class="ev-karte">
+                    <h3>Umstellen auf eine neue Temperatur</h3>
+                    <p class="ev-hinweis">Siegelwerkzeug · Median bis ±5 °C am neuen Sollwert · @Model.Umstellungen.Count Umstellungen</p>
+                    <div class="ak-zeile"><span>Aufheizen <i class="bi bi-arrow-up"></i></span><div class="ak-balken"><span style="width:@P(a2 / m * 100)%;background:var(--uhr-schlecht)"></span></div><b>@Z(a2, "0.0") min</b></div>
+                    <div class="ak-zeile"><span>Abkühlen <i class="bi bi-arrow-down"></i></span><div class="ak-balken"><span style="width:@P(b2 / m * 100)%;background:#3b82c4"></span></div><b>@Z(b2, "0.0") min</b></div>
+                    @if (Model.AbkuehlenNichtErreicht >= 1)
+                    {
+                        <p class="ev-satz"><strong>@Z(Model.AbkuehlenNichtErreicht) %</strong> der Abkühlungen erreichen den neuen Sollwert nicht, bevor wieder umgestellt wird.</p>
+                    }
+                </div>
+            }
+        </div>
+
+        <details class="fachdetails">
+            <summary>So gerechnet <small>– für Fachleute</small></summary>
+            <div class="fachdetails-inhalt small">
+                Stillstand = Lücke über @EnergieAnnahmen.MaxLueckeMinuten.ToString("0", de) min zwischen zwei Takten am selben Tag (über @EnergieAnnahmen.MaxStillstandMinuten.ToString("0", de) min nicht gezählt: Maschine vermutlich aus).
+                Warmhalten = Heizleistung wie Weg A bei der mittleren Ist-Temperatur der Maschine (≈ @Z(Model.Stillstaende.Count > 0 ? Model.Stillstaende.Average(s => s.WarmhalteKw) : 0, "0.0") kW).
+                Standby: beide Werkzeuge @EnergieAnnahmen.StandbyAbsenkungK.ToString("0", de) K tiefer ab Minute @EnergieAnnahmen.StandbyNachMinuten.ToString("0", de), @EnergieAnnahmen.WiederaufheizenMinuten.ToString("0", de) min Wiederaufheizen abgezogen;
+                Hochrechnung mit @EnergieAnnahmen.ProduktionstageJeJahr.ToString("0", de) Produktionstagen je Maschine.
+                Programmwechsel = andere Programmnummer zwischen zwei Takten. Umstellung = neuer Siegel-Sollwert (≥ 5 K anders); gezählt wird bis Ist ±5 °C am neuen Soll (max. 90 min).
+                Strompreis @preis.ToString("0.00", de) €/kWh, Heizleistung @EnergieAnnahmen.HeizleistungSiegelKw.ToString("0", de) kW je Werkzeug – beides Annahmen.
+            </div>
+        </details>
+    </section>
+}
