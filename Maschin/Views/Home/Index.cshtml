@@ -155,47 +155,7 @@ else
                         </svg>
                     </section>
 
-                    @* ── Produktion am Tag des neuesten Datensatzes ── *@
-                    <section aria-label="Produktion">
-                        <h3 class="abschnitt">Produktion @tagText</h3>
-                        @{
-                            var packungenUhr = k.SollMenge is > 0
-                                ? MessuhrModel.Packungen(k.Packungen, k.SollMenge, "der geplanten Menge", de)
-                                : MessuhrModel.Packungen(k.Packungen, k.UeblichePackungen, "eines üblichen Tages", de);
-                        }
-                        <div class="messuhr-reihe einzeln">
-                            @await Html.PartialAsync("_Messuhr", packungenUhr)
-                        </div>
-                        <p class="takte-zeile"><span>Takte</span> <span class="mono">@k.Takte.ToString("N0", de)</span></p>
-
-                        @if (k.Takte > 0)
-                        {
-                            <figure class="stunden">
-                                <svg viewBox="0 0 240 48" preserveAspectRatio="none" role="img"
-                                     aria-label="Takte je Stunde, höchster Wert @maxTakte.ToString("N0", de)">
-                                    <line class="rasterlinie" x1="60" y1="0" x2="60" y2="48" />
-                                    <line class="rasterlinie" x1="120" y1="0" x2="120" y2="48" />
-                                    <line class="rasterlinie" x1="180" y1="0" x2="180" y2="48" />
-                                    <line class="grundlinie" x1="0" y1="47.5" x2="240" y2="47.5" />
-                                    @for (int h = 0; h < 24; h++)
-                                    {
-                                        var hoehe = k.TakteProStunde[h] == 0 ? 0 : Math.Max(1.5, Math.Round(44.0 * k.TakteProStunde[h] / maxTakte, 1));
-                                        <rect x="@(h * 10 + 1)" y="@((48 - hoehe).ToString(inv))" width="8" height="@hoehe.ToString(inv)">
-                                            <title>@h.ToString("00")–@((h + 1).ToString("00")) Uhr: @k.TakteProStunde[h].ToString("N0", de) Takte</title>
-                                        </rect>
-                                    }
-                                </svg>
-                                <div class="stunden-achse" aria-hidden="true"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
-                                <figcaption><span>Takte je Stunde</span><span class="mono">max. @maxTakte.ToString("N0", de)</span></figcaption>
-                            </figure>
-                        }
-                        else
-                        {
-                            <p class="text-muted small mb-0">Keine Takte an diesem Tag erfasst.</p>
-                        }
-                    </section>
-
-                    @* ── Temperaturen: Ist gegen Soll, Toleranzband ±5 K, Skala ±30 K ── *@
+                    @* ── Temperaturen: Messuhren Soll ± 30 K, grün bis ±5 K, gelb bis ±15 K ── *@
                     <section aria-label="Temperaturen und Meldungen">
                         <h3 class="abschnitt">Temperatur</h3>
                         @if (k.Ist1.HasValue && k.Soll1.HasValue || k.Ist2.HasValue && k.Soll2.HasValue)
@@ -240,13 +200,48 @@ else
                             }
                         </ul>
                     </section>
+
+                    @* ── Produktion am Tag des neuesten Datensatzes ── *@
+                    <section aria-label="Produktion">
+                        <h3 class="abschnitt">Produktion @tagText</h3>
+                        @{
+                            var packungenUhr = k.SollMenge is > 0
+                                ? MessuhrModel.Packungen(k.Packungen, k.SollMenge, "der geplanten Menge", de)
+                                : MessuhrModel.Packungen(k.Packungen, k.UeblichePackungen, "eines üblichen Tages", de);
+                        }
+                        <div class="messuhr-reihe einzeln">
+                            @await Html.PartialAsync("_Messuhr", packungenUhr)
+                        </div>
+                        <p class="takte-zeile"><span>Takte</span> <span class="mono">@k.Takte.ToString("N0", de)</span></p>
+
+                        @if (k.Takte > 0)
+                        {
+                            <figure class="stunden">
+                                <svg viewBox="0 0 240 48" preserveAspectRatio="none" role="img"
+                                     aria-label="Takte je Stunde, höchster Wert @maxTakte.ToString("N0", de)">
+                                    <line class="rasterlinie" x1="60" y1="0" x2="60" y2="48" />
+                                    <line class="rasterlinie" x1="120" y1="0" x2="120" y2="48" />
+                                    <line class="rasterlinie" x1="180" y1="0" x2="180" y2="48" />
+                                    <line class="grundlinie" x1="0" y1="47.5" x2="240" y2="47.5" />
+                                    @for (int h = 0; h < 24; h++)
+                                    {
+                                        var hoehe = k.TakteProStunde[h] == 0 ? 0 : Math.Max(1.5, Math.Round(44.0 * k.TakteProStunde[h] / maxTakte, 1));
+                                        <rect x="@(h * 10 + 1)" y="@((48 - hoehe).ToString(inv))" width="8" height="@hoehe.ToString(inv)">
+                                            <title>@h.ToString("00")–@((h + 1).ToString("00")) Uhr: @k.TakteProStunde[h].ToString("N0", de) Takte</title>
+                                        </rect>
+                                    }
+                                </svg>
+                                <div class="stunden-achse" aria-hidden="true"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
+                                <figcaption><span>Takte je Stunde</span><span class="mono">max. @maxTakte.ToString("N0", de)</span></figcaption>
+                            </figure>
+                        }
+                        else
+                        {
+                            <p class="text-muted small mb-0">Keine Takte an diesem Tag erfasst.</p>
+                        }
+                    </section>
                 </div>
 
-                <footer class="maschine-fuss">
-                    <a asp-controller="LeistungsDaten" asp-action="Index">Leistung</a>
-                    <a asp-controller="TemperaturDaten" asp-action="Index">Temperaturverlauf</a>
-                    <a asp-controller="AlarmDaten" asp-action="Index">Alarme</a>
-                </footer>
             </article>
         }
     </div>
