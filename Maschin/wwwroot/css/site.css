@@ -1266,3 +1266,39 @@ main table td.mono { white-space: nowrap; }
 
 /* Monatsauswahl (Energie): voller Monatsname sichtbar */
 .datum-gruppe .form-select.monat-wahl { min-width: 9.5rem; font-family: var(--md-schrift); }
+
+/* ==========================================================================
+   Messuhren (Übersicht): Halbkreis mit Zonen grün / gelb / rot
+   ========================================================================== */
+:root { --uhr-gut: #2e9d4f; --uhr-mittel: #e0a419; --uhr-schlecht: #d03b3b; --uhr-neutral: #9aa8b6; }
+:root[data-theme="dark"] { --uhr-gut: #3fb766; --uhr-mittel: #f0b43a; --uhr-schlecht: #ec5a5a; --uhr-neutral: #4f6275; }
+@media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) { --uhr-gut: #3fb766; --uhr-mittel: #f0b43a; --uhr-schlecht: #ec5a5a; --uhr-neutral: #4f6275; }
+}
+
+.messuhr-reihe { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+.messuhr-reihe.einzeln { grid-template-columns: minmax(0, 1fr); max-width: 260px; margin: 0 auto .25rem; }
+.messuhr { margin: 0; text-align: center; min-width: 0; }
+.messuhr svg { width: 100%; height: auto; display: block; overflow: visible; }
+.messuhr-titel { font-family: var(--md-schrift-eng); font-weight: 600; font-size: .85rem; color: var(--md-text-2); margin-bottom: .1rem; }
+.messuhr .spur { fill: none; stroke: var(--md-rand-leise); stroke-width: 16; }
+.messuhr .zone { fill: none; stroke-width: 14; }
+.messuhr .zone.gut { stroke: var(--uhr-gut); }
+.messuhr .zone.mittel { stroke: var(--uhr-mittel); }
+.messuhr .zone.schlecht { stroke: var(--uhr-schlecht); }
+.messuhr .zone.neutral { stroke: var(--uhr-neutral); }
+.messuhr .soll { stroke: var(--md-text); stroke-width: 2; }
+.messuhr .zeiger { stroke: var(--md-text); stroke-width: 3; stroke-linecap: round; }
+.messuhr .wert { font-family: var(--md-schrift-mono); font-size: 19px; font-weight: 500; fill: var(--md-text); }
+.messuhr .grenze { font-family: var(--md-schrift-mono); font-size: 9px; fill: var(--md-text-3); }
+.messuhr.gut .wert { fill: var(--uhr-gut); }
+.messuhr.mittel .wert { fill: var(--status-warnung-text); }
+.messuhr.schlecht .wert { fill: var(--uhr-schlecht); }
+.messuhr-text { margin: .15rem 0 0; font-size: .78rem; line-height: 1.35; color: var(--md-text-3); }
+.messuhr-text span { display: block; }
+.messuhr-stufe { font-family: var(--md-schrift-eng); font-weight: 600; font-size: .82rem; }
+.messuhr.gut .messuhr-stufe { color: var(--uhr-gut); }
+.messuhr.mittel .messuhr-stufe { color: var(--status-warnung-text); }
+.messuhr.schlecht .messuhr-stufe { color: var(--uhr-schlecht); }
+.takte-zeile { display: flex; justify-content: center; gap: .5rem; margin: 0 0 .6rem; font-size: .85rem; color: var(--md-text-2); }
+.maschine.offline .messuhr .zone { opacity: .75; }

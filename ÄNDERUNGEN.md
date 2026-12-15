@@ -23,6 +23,8 @@ Ziel: ein eigenständiges, ruhiges Erscheinungsbild nach Leitwarten-Prinzip (ang
 - Energie-Seite monatlich: Filter „Von Monat – Bis Monat“, eine Zeile je Monat, Maschine und Programm, mit Produktionstagen.
 - **Neue Seite „Produktion“** (`/Produktion`): Produktionsläufe je Programm mit Datum, von–bis, Laufzeit, Packungen,
   Packungen/h, Takte/min, geschätzter Heizenergie, kJ je Packung sowie Temperatur-MSE/RMSE; Zusammenfassung je Programm.
+- **Übersicht mit Messuhren:** Packungen (gegen Planung bzw. Median der letzten 30 Produktionstage) und beide
+  Werkzeugtemperaturen (Soll ± 30 K) als Halbkreis-Uhr mit Zonen grün/gelb/rot und kurzer Erklärung darunter.
 - Leistungstabelle ohne „Tagesz.“ und „Anteil Takte“.
 - Tabellenkopf in Stahlblau mit weißer Schrift, aktiver Reiter in derselben Farbe.
 - Tabellen: ruhige Zebra-Streifen, Werte zentriert unter der Spaltenüberschrift, keine Balken in Tabellen.

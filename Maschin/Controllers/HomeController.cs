@@ -113,6 +113,17 @@ namespace MaschinenDataein.Controllers
                     .Where(p => p.MaschinenId == id && p.Datum >= tag && p.Datum < folgetag)
                     .SumAsync(p => (int?)p.Sollmenge, ct);
                 kachel.SollMenge = soll is > 0 ? soll : null;
+
+                // Vergleichswert für die Packungen-Messuhr: Median der Tagesmengen der letzten 30 Tage vor dem Produktionstag
+                // (Tagesmenge = höchster minus niedrigster Zählerstand des Tages; Tage ohne Produktion zählen nicht)
+                var tagesMengen = await _context.Leistungsdaten.AsNoTracking()
+                    .Where(x => x.MaschinenId == id && x.Timestamp >= tag.AddDays(-30) && x.Timestamp < tag)
+                    .GroupBy(x => x.Timestamp.Date)
+                    .Select(g => g.Max(x => x.Packungszaeler) - g.Min(x => x.Packungszaeler))
+                    .ToListAsync(ct);
+                var positiv = tagesMengen.Where(m => m > 0).OrderBy(m => m).ToList();
+                if (positiv.Count >= 3)
+                    kachel.UeblichePackungen = positiv[positiv.Count / 2];
             }
 
             if (alarm != null)

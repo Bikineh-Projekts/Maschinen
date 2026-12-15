@@ -31,6 +31,9 @@ namespace MaschinenDataein.Models.ModelView
         /// <summary>Takte je Stunde (0–23) für den Verlauf in der Kachel.</summary>
         public long[] TakteProStunde { get; set; } = new long[24];
 
+        /// <summary>Üblicher Tageswert (Median der letzten 30 Produktionstage) – Vergleich für die Packungen-Messuhr.</summary>
+        public double? UeblichePackungen { get; set; }
+
         /// <summary>Summe der Soll-Mengen aus der Produktionsplanung für diesen Tag (falls geplant).</summary>
         public int? SollMenge { get; set; }
 

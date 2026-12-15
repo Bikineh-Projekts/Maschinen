@@ -41,12 +41,7 @@
     }
 
     string Grad(decimal? wert) => wert is null ? "–" : wert.Value.ToString("0.0", de) + " °C";
-    string Kelvin(decimal? wert) => wert is null ? "" : (wert.Value > 0 ? "+" : wert.Value < 0 ? "−" : "±") + Math.Abs(wert.Value).ToString("0.0", de) + " K";
 
-    // Position (0–100 %) auf einer Skala Soll ± 30 K
-    const decimal Spanne = 30m;
-    string Pos(decimal wert, decimal soll) =>
-        Math.Clamp((wert - (soll - Spanne)) / (2 * Spanne) * 100m, 0m, 100m).ToString("0.##", inv) + "%";
 
     int anzahlKritisch = Model.Kacheln.Count(k => k.Status == KachelStatus.Kritisch);
     int anzahlWarnung = Model.Kacheln.Count(k => k.Status == KachelStatus.Warnung);
@@ -163,22 +158,15 @@ else
                     @* ── Produktion am Tag des neuesten Datensatzes ── *@
                     <section aria-label="Produktion">
                         <h3 class="abschnitt">Produktion @tagText</h3>
-                        <dl class="zahlen">
-                            <div class="haupt"><dt>Packungen</dt><dd class="wert-live">@k.Packungen.ToString("N0", de)</dd></div>
-                            <div class="neben"><dt>Takte</dt><dd class="wert-live">@k.Takte.ToString("N0", de)</dd></div>
-                        </dl>
-
-                        @if (k.SollProzent is int prozent)
-                        {
-                            var stufe = prozent >= 90 ? "" : prozent >= 60 ? "warnung" : "kritisch";
-                            <div class="soll-anteil" title="Packungen im Verhältnis zur geplanten Soll-Menge">
-                                <div class="leistungs-balken @stufe">
-                                    <div class="spur"><div class="fuellung" style="width:@Math.Min(prozent, 100)%"></div></div>
-                                    <span class="wert">@prozent %</span>
-                                </div>
-                                <span class="kachel-klein">von @k.SollMenge!.Value.ToString("N0", de) Packungen geplant</span>
-                            </div>
+                        @{
+                            var packungenUhr = k.SollMenge is > 0
+                                ? MessuhrModel.Packungen(k.Packungen, k.SollMenge, "der geplanten Menge", de)
+                                : MessuhrModel.Packungen(k.Packungen, k.UeblichePackungen, "eines üblichen Tages", de);
                         }
+                        <div class="messuhr-reihe einzeln">
+                            @await Html.PartialAsync("_Messuhr", packungenUhr)
+                        </div>
+                        <p class="takte-zeile"><span>Takte</span> <span class="mono">@k.Takte.ToString("N0", de)</span></p>
 
                         @if (k.Takte > 0)
                         {
@@ -210,32 +198,16 @@ else
                     @* ── Temperaturen: Ist gegen Soll, Toleranzband ±5 K, Skala ±30 K ── *@
                     <section aria-label="Temperaturen und Meldungen">
                         <h3 class="abschnitt">Temperatur</h3>
-                        @if (k.Ist1.HasValue || k.Ist2.HasValue)
+                        @if (k.Ist1.HasValue && k.Soll1.HasValue || k.Ist2.HasValue && k.Soll2.HasValue)
                         {
-                            <div class="temperatur">
-                                @foreach (var t in new[] {
-                                    (Name: "Formwerkzeug · Unterfolie", Ist: k.Ist1, Soll: k.Soll1, Abw: k.Abweichung1, Stufe: stufe1),
-                                    (Name: "Siegelwerkzeug · Oberfolie", Ist: k.Ist2, Soll: k.Soll2, Abw: k.Abweichung2, Stufe: stufe2) })
+                            <div class="messuhr-reihe">
+                                @if (k.Ist1.HasValue && k.Soll1.HasValue)
                                 {
-                                    <div class="temp-zeile @t.Stufe">
-                                        <span class="temp-name">@t.Name</span>
-                                        <span class="temp-ist wert-live">@Grad(t.Ist)<span class="delta">@Kelvin(t.Abw)</span></span>
-                                        <span class="temp-soll">Soll @Grad(t.Soll)</span>
-                                        @if (t.Ist.HasValue && t.Soll.HasValue)
-                                        {
-                                            var band = (MaschinenKachel.ToleranzWarnungK / (2 * Spanne) * 100m).ToString("0.##", inv);
-                                            var aussen = Math.Abs(t.Abw ?? 0) > Spanne;
-                                            <div class="skala" aria-hidden="true">
-                                                <span class="achse"></span>
-                                                <span class="band" style="left:calc(50% - @(band)%);width:calc(2 * @(band)%)"></span>
-                                                <span class="soll" style="left:50%"></span>
-                                                <span class="ist" style="left:@Pos(t.Ist.Value, t.Soll.Value)"></span>
-                                            </div>
-                                            <div class="skala-beschriftung" aria-hidden="true">
-                                                <span>−30 K</span><span>@(aussen ? "außerhalb der Skala" : "±" + MaschinenKachel.ToleranzWarnungK.ToString("0", de) + " K")</span><span>+30 K</span>
-                                            </div>
-                                        }
-                                    </div>
+                                    @await Html.PartialAsync("_Messuhr", MessuhrModel.Temperatur("Formwerkzeug", k.Ist1.Value, k.Soll1.Value, de))
+                                }
+                                @if (k.Ist2.HasValue && k.Soll2.HasValue)
+                                {
+                                    @await Html.PartialAsync("_Messuhr", MessuhrModel.Temperatur("Siegelwerkzeug", k.Ist2.Value, k.Soll2.Value, de))
                                 }
                             </div>
                         }
