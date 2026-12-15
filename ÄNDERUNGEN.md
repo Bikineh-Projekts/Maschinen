@@ -231,3 +231,10 @@ Render-Dashboard per User Secrets setzen (Rechtsklick Projekt → „Geheime Ben
   Temperaturspalten und Abweichungen entfernt. „Wo geht Energie verloren?“ nur noch heißer Stillstand (+ Mittagspause) mit einem Balkendiagramm.
 - **Temperatur**: Histogramm, Normalverteilung und Cpk entfernt; je Programm nur „im Ziel“, Mittelwert und Schwankung (σ).
 - Der Code der entfernten Auswertungen liegt in der Git-Historie (Update 12–14).
+
+## Update 16 – Lange Zeiträume
+- Temperatur: Regelgüte nur im laufenden Betrieb – die ersten 15 min nach Start (Lücke > 10 min) oder neuem Sollwert (≥ 5 K)
+  zählen nicht (Kriterium der Masterarbeit). Berechnung jetzt zeilenweise in C# statt per SQL-Gruppierung.
+- Produktion: „Was wurde wann produziert?“ fasst automatisch zusammen – bis 6 Wochen je Tag, bis 6 Monate je Woche, sonst je Monat.
+- Energie: „Heizzeit“ über 6 Monate nur noch je Maschine.
+- Vorschlag: wieder die angepasste Linie (wie vor Update 15), ohne μ/σ-Markierung.

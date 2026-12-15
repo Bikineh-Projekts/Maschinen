@@ -13,6 +13,7 @@
         <h2 class="abschnitt" id="regelguete-titel">Wie gut werden die Temperaturen gehalten?</h2>
         <p class="seiten-einleitung">
             Im Ziel heißt: höchstens 5 °C neben dem Sollwert. Grün = im Ziel, blau = zu kalt, rot = zu warm.
+            Gewertet wird nur der laufende Betrieb: die ersten 15 Minuten nach einem Start oder Programmwechsel (Aufheizen) zählen nicht@(ViewBag.AnlaufAnteil is double an && an >= 0.5 ? $" – das waren {an.ToString("0", de)} % der Messwerte" : "").
         </p>
 
         @foreach (var m in Model.Where(x => x.Form.N > 0))

@@ -62,17 +62,21 @@
         <div class="ev-raster ev-einzeln">
             @if (Model.JeMonat.Count > 0 && Model.Stillstaende.Count > 0)
             {
-                var max = Math.Max(0.1, Model.JeMonat.Values.Max(v => v.Produktion + v.Stillstand));
-                var mehrereMonate = Model.JeMonat.Keys.Select(k => k.Monat).Distinct().Count() > 1;
+                // Bis 6 Monate je Monat und Maschine, darüber nur je Maschine – sonst wird die Grafik zu lang
+                var monate = Model.JeMonat.Keys.Select(k => k.Monat).Distinct().Count();
+                var zeilen = monate <= 6
+                    ? Model.JeMonat.Select(x => (Text: (monate > 1 ? x.Key.Monat.ToString("MMM yy", de) + " · " : "") + x.Key.Maschine.Replace("Maschine-", "M"), x.Key.Maschine, x.Value.Produktion, x.Value.Stillstand)).ToList()
+                    : Model.JeMonat.GroupBy(x => x.Key.Maschine).Select(g => (Text: g.Key.Replace("Maschine-", "M"), Maschine: g.Key, Produktion: g.Sum(x => x.Value.Produktion), Stillstand: g.Sum(x => x.Value.Stillstand))).ToList();
+                var max = Math.Max(0.1, zeilen.Max(v => v.Produktion + v.Stillstand));
                 <div class="ev-karte">
                     <h3>Heizzeit: produziert oder nur warm?</h3>
                     <p class="ev-hinweis">Stunden · rechts: Anteil ohne Produktion</p>
-                    @foreach (var (k, v) in Model.JeMonat)
+                    @foreach (var v in zeilen)
                     {
                         var anteil = v.Produktion + v.Stillstand > 0 ? v.Stillstand * 100 / (v.Produktion + v.Stillstand) : 0;
                         <div class="hz-zeile">
-                            <span class="hz-monat">@(mehrereMonate ? k.Monat.ToString("MMM yy", de) + " · " : "")@k.Maschine.Replace("Maschine-", "M")</span>
-                            <div class="hz-balken" role="img" aria-label="@($"{k.Maschine}: {v.Produktion:0} h produziert, {v.Stillstand:0} h ohne Produktion")">
+                            <span class="hz-monat">@v.Text</span>
+                            <div class="hz-balken" role="img" aria-label="@($"{v.Maschine}: {v.Produktion:0} h produziert, {v.Stillstand:0} h ohne Produktion")">
                                 <span class="prod" style="width:@P(v.Produktion / max * 100)%">@(v.Produktion / max >= 0.12 ? Z(v.Produktion) + " h" : "")</span>
                                 <span class="leer" style="width:@P(v.Stillstand / max * 100)%">@(v.Stillstand / max >= 0.12 ? Z(v.Stillstand) + " h" : "")</span>
                             </div>

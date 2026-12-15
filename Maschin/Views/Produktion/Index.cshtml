@@ -32,20 +32,29 @@
         analyse.Kennzahlen.Add(new Kennzahl { Titel = "Laufzeit", Wert = Dauer(Model.Laufstunden), Hinweis = "nur Zeit, in der getaktet wurde" });
         analyse.Kennzahlen.Add(new Kennzahl { Titel = "Tempo", Wert = Zahl(Model.PackungenProStunde, "N0") + " Pack./h", Hinweis = "Packungen je Laufstunde" });
 
-        var tage = Model.Laeufe.Select(l => l.Start.Date).Distinct().OrderBy(t => t).ToList();
+        // Lange Zeiträume zusammenfassen, damit das Diagramm lesbar bleibt: bis 6 Wochen je Tag, bis 6 Monate je Woche, sonst je Monat
+        var spanne = (Model.Laeufe.Max(l => l.Start.Date) - Model.Laeufe.Min(l => l.Start.Date)).TotalDays;
+        var einheit = spanne <= 42 ? "Tag" : spanne <= 185 ? "Woche" : "Monat";
+        DateTime Gruppe(DateTime d) => einheit == "Tag" ? d.Date
+            : einheit == "Woche" ? d.Date.AddDays(-(((int)d.DayOfWeek + 6) % 7))
+            : new DateTime(d.Year, d.Month, 1);
+        string GruppeText(DateTime d) => einheit == "Tag" ? d.ToString("ddd dd.MM.", de)
+            : einheit == "Woche" ? "KW " + System.Globalization.ISOWeek.GetWeekOfYear(d) + " · " + d.ToString("dd.MM.", de)
+            : d.ToString("MMM yyyy", de);
+        var tage = Model.Laeufe.Select(l => Gruppe(l.Start)).Distinct().OrderBy(t => t).ToList();
         analyse.Diagramme.Add(new Diagramm
         {
             Titel = "Was wurde wann produziert?",
-            Hinweis = "Packungen je Tag, Farbe = Programm",
+            Hinweis = $"Packungen je {einheit}, Farbe = Programm",
             Art = DiagrammArt.Saeulen,
             Einheit = "Packungen",
             Breit = true,
-            Beschriftungen = tage.Select(t => t.ToString("ddd dd.MM.", de)).ToList(),
+            Beschriftungen = tage.Select(GruppeText).ToList(),
             Reihen = Model.Programme.Select((p, i) => new Reihe
             {
                 Name = Name(p.Programm, p.Maschine),
                 Farbe = "viz-" + (i % 8 + 1),
-                Werte = tage.Select(t => (double?)Model.Laeufe.Where(l => l.Start.Date == t && l.Programm == p.Programm && l.Maschine == p.Maschine).Sum(l => l.Packungen)).ToList()
+                Werte = tage.Select(t => (double?)Model.Laeufe.Where(l => Gruppe(l.Start) == t && l.Programm == p.Programm && l.Maschine == p.Maschine).Sum(l => l.Packungen)).ToList()
             }).ToList()
         });
 
@@ -141,7 +150,7 @@ else
             <h2 class="abschnitt" id="vorschlag-titel">Bessere Reihenfolge für den Tag</h2>
             <p class="seiten-einleitung">
                 Kühl beginnen, heiß in der Mitte, kühl enden – nach Siegel-Solltemperatur. Das Werkzeug muss so seltener umheizen.
-                Balken = Programm (Breite = übliche Laufzeit pro Tag), Linie = Glockenkurve.
+                Balken = Programm (Breite = übliche Laufzeit pro Tag), Linie = geglätteter Temperaturverlauf.
                 @if (Model.Vorschlaege.Any(v => v.HatAnnahmen))
                 {
                     <span class="geschaetzt">Gestrichelte Blöcke: Solltemperatur angenommen, nicht gemessen.</span>

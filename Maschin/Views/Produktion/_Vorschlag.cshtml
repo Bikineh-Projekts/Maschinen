@@ -21,14 +21,12 @@
     double X(double stunde) => L + (W - L - R) * (stunde - tStart) / (tEnde - tStart);
     double Y(double grad) => Unten - (Unten - Oben) * (grad - yMin) / (yMax - yMin);
 
-    // Glockenkurve aus Mittelwert μ und Standardabweichung σ: Tmin + (Tmax − Tmin) · e^(−(t − μ)² / 2σ²)
-    var mu = Model.Mu;
-    var sigma = Math.Max(0.25, Model.Sigma);
+    // Geglätteter Verlauf (Kleinste-Quadrate-Anpassung einer Glockenform an die Balken)
+    var fit = Model.Anpassung;
     var kurve = string.Join(" ", Enumerable.Range(0, 121).Select(i =>
     {
         var t = tStart + (tEnde - tStart) * i / 120.0;
-        var g = Model.TempMin + (Model.TempMax - Model.TempMin) * Math.Exp(-Math.Pow(t - mu, 2) / (2 * sigma * sigma));
-        return $"{Z(X(t))},{Z(Y(g))}";
+        return $"{Z(X(t))},{Z(Y(Math.Clamp(fit.Wert(t), yMin, yMax)))}";
     }));
     var ersparnis = Model.SpruengeIst > 0 ? (1 - Model.SpruengeVorschlag / Model.SpruengeIst) * 100 : 0;
 }
@@ -57,7 +55,6 @@
         <svg viewBox="0 0 @Z(W) @Z(H)" role="img"
              aria-label="@($"Vorschlag {Model.Maschine}: " + string.Join(", ", Model.Schritte.Select(s => $"{s.Programm} {Uhr(s.StartStunde)}–{Uhr(s.EndeStunde)} bei {s.SiegelSoll:0} °C")))">
             @* ±σ-Band und Raster *@
-            <rect class="sigma" x="@Z(X(Math.Max(tStart, mu - sigma)))" y="@Z(Oben)" width="@Z(X(Math.Min(tEnde, mu + sigma)) - X(Math.Max(tStart, mu - sigma)))" height="@Z(Unten - Oben)" />
             @for (var grad = yMin; grad <= yMax; grad += 10)
             {
                 <g>
@@ -80,8 +77,6 @@
 
             @* Angepasste Gauß-Kurve und Scheitel μ *@
             <polyline class="glocke" points="@kurve" />
-            <line class="mu" x1="@Z(X(mu))" y1="@Z(Oben - 8)" x2="@Z(X(mu))" y2="@Z(Unten)" />
-            <text class="mu-text" x="@Z(X(mu) + 5)" y="@Z(Oben - 2)">μ @Uhr(mu)</text>
 
             @* Zeitachse und Programmnamen *@
             <line class="grund" x1="@Z(L)" y1="@Z(Unten)" x2="@Z(W - R)" y2="@Z(Unten)" />
@@ -107,7 +102,7 @@
     </div>
 
     <p class="vorschlag-fuss">
-        Balken = Programm (Höhe = Siegeltemperatur, Breite = übliche Laufzeit pro Tag). Glockenkurve: Mittelwert μ = heißeste Zeit um @Uhr(mu), Standardabweichung σ = @sigma.ToString("0.0", de) h (so breit ist die heiße Phase).
+        Balken = Programm (Höhe = Siegeltemperatur, Breite = übliche Laufzeit pro Tag). Linie = geglätteter Temperaturverlauf über den Tag.
         @if (Model.HatAnnahmen) {<span> · gestrichelt = Solltemperatur angenommen</span>}
     </p>
 
