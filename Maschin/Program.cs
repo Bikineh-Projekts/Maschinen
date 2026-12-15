@@ -10,6 +10,9 @@ builder.Services.AddControllersWithViews();
 var connectionString = DatenbankHelper.LeseConnectionString(builder.Configuration);
 var istEntwicklung = builder.Environment.IsDevelopment();
 
+// Einmaliger Import der Temperaturdaten aus der Masterarbeit (läuft im Hintergrund, nur wenn die Tabelle fast leer ist)
+builder.Services.AddHostedService<MaschinenDataein.Helper.TemperaturImport>();
+
 builder.Services.AddDbContext<MaschinenDbContext>(options =>
     options.UseNpgsql(connectionString, npgsql =>
     {

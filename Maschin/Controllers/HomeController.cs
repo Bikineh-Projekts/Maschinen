@@ -151,10 +151,11 @@ namespace MaschinenDataein.Controllers
             if (temperatur != null)
             {
                 // REGEL (siehe SiteHelper): NUR Isstemp2 ÷ 10, alle anderen unverändert
-                kachel.Soll1 = SiteHelper.Temperatur(temperatur.Solltemp1);
-                kachel.Ist1 = SiteHelper.Temperatur(temperatur.Isstemp1);
-                kachel.Soll2 = SiteHelper.Temperatur(temperatur.Solltemp2);
-                kachel.Ist2 = SiteHelper.Isstemp2(temperatur.Isstemp2);      // ÷ 10
+                // Ungültige Rohwerte (Fühler liefert nicht = 10000) werden nicht angezeigt
+                kachel.Soll1 = SiteHelper.SollGueltig(temperatur.Solltemp1) ? SiteHelper.Temperatur(temperatur.Solltemp1) : null;
+                kachel.Ist1 = SiteHelper.IstGueltig(temperatur.Isstemp1) ? SiteHelper.Temperatur(temperatur.Isstemp1) : null;
+                kachel.Soll2 = SiteHelper.SollGueltig(temperatur.Solltemp2) ? SiteHelper.Temperatur(temperatur.Solltemp2) : null;
+                kachel.Ist2 = SiteHelper.IstGueltig(temperatur.Isstemp2) ? SiteHelper.Isstemp2(temperatur.Isstemp2) : null;      // ÷ 10
             }
 
             kachel.Stand = new DateTime?[] { leistung?.Timestamp, alarm?.Timestamp, zustand?.Timestamp, stoerung?.Timestamp, temperatur?.Timestamp }

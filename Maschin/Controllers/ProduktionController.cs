@@ -66,17 +66,26 @@ namespace MaschinenDataein.Controllers
                 var ersatz = await _context.Temperaturdaten.AsNoTracking()
                     .Where(x => ids.Contains(x.MaschinenId))
                     .GroupBy(x => x.MaschinenId)
-                    .Select(g => new { MaschinenId = g.Key, Ist1 = g.Average(x => (double)x.Isstemp1), Ist2 = g.Average(x => (double)x.Isstemp2) })
+                    .Select(g => new
+                    {
+                        MaschinenId = g.Key,
+                        Ist1 = g.Average(x => x.Isstemp1 >= SiteHelper.IstMin && x.Isstemp1 <= SiteHelper.IstMax ? (double?)x.Isstemp1 : null),
+                        Ist2 = g.Average(x => x.Isstemp2 >= SiteHelper.IstMin && x.Isstemp2 <= SiteHelper.IstMax ? (double?)x.Isstemp2 : null)
+                    })
                     .ToListAsync(ct);
-                var ersatzJeMaschine = ersatz.ToDictionary(
+                var ersatzJeMaschine = ersatz.Where(e => e.Ist1.HasValue && e.Ist2.HasValue).ToDictionary(
                     e => e.MaschinenId,
-                    e => ((double)SiteHelper.Realistisch((decimal)e.Ist1),
-                          (double)SiteHelper.Realistisch((decimal)e.Ist2 / SiteHelper.Isstemp2Teiler)));
+                    e => ((double)SiteHelper.Realistisch((decimal)e.Ist1!.Value),
+                          (double)SiteHelper.Realistisch((decimal)e.Ist2!.Value / SiteHelper.Isstemp2Teiler)));
 
                 // ── Gemessene Temperaturen im Zeitraum, je Maschine zeitlich sortiert ──
                 var temperaturen = (await _context.Temperaturdaten.AsNoTracking()
                         .ImZeitraum(filter.DatumVon, filter.DatumBis)
                         .Where(x => ids.Contains(x.MaschinenId))
+                        .Where(x => x.Isstemp1 >= SiteHelper.IstMin && x.Isstemp1 <= SiteHelper.IstMax
+                                 && x.Isstemp2 >= SiteHelper.IstMin && x.Isstemp2 <= SiteHelper.IstMax
+                                 && x.Solltemp1 >= SiteHelper.SollMin && x.Solltemp1 <= SiteHelper.SollMax
+                                 && x.Solltemp2 >= SiteHelper.SollMin && x.Solltemp2 <= SiteHelper.SollMax)
                         .OrderBy(x => x.Timestamp)
                         .Select(x => new { x.MaschinenId, x.Timestamp, x.Solltemp1, x.Isstemp1, x.Solltemp2, x.Isstemp2 })
                         .ToListAsync(ct))
@@ -170,17 +179,24 @@ namespace MaschinenDataein.Controllers
                 var gemesseneSoll = (await _context.Temperaturdaten.AsNoTracking()
                         .Where(x => ids.Contains(x.MaschinenId))
                         .GroupBy(x => new { x.MaschinenId, x.PRnummer })
-                        .Select(g => new { g.Key.MaschinenId, g.Key.PRnummer, Soll1 = g.Average(x => (double)x.Solltemp1), Soll2 = g.Average(x => (double)x.Solltemp2) })
+                        .Select(g => new
+                        {
+                            g.Key.MaschinenId,
+                            g.Key.PRnummer,
+                            Soll1 = g.Average(x => x.Solltemp1 >= SiteHelper.SollMin && x.Solltemp1 <= SiteHelper.SollMax ? (double?)x.Solltemp1 : null),
+                            Soll2 = g.Average(x => x.Solltemp2 >= SiteHelper.SollMin && x.Solltemp2 <= SiteHelper.SollMax ? (double?)x.Solltemp2 : null)
+                        })
                         .ToListAsync(ct))
+                    .Where(x => x.Soll1.HasValue && x.Soll2.HasValue)
                     .GroupBy(x => (x.MaschinenId, Programm: ProgrammName(x.MaschinenId, x.PRnummer)))
                     .ToDictionary(g => g.Key, g => (
-                        Form: (double)SiteHelper.Realistisch((decimal)g.Average(x => x.Soll1)),
-                        Siegel: (double)SiteHelper.Realistisch((decimal)g.Average(x => x.Soll2))));
+                        Form: (double)SiteHelper.Realistisch((decimal)g.Average(x => x.Soll1!.Value)),
+                        Siegel: (double)SiteHelper.Realistisch((decimal)g.Average(x => x.Soll2!.Value))));
 
                 ((double Form, double Siegel) Temp, bool Gemessen)? SollFuer(long maschinenId, string programm)
                 {
                     if (gemesseneSoll.TryGetValue((maschinenId, programm), out var g)) return (g, true);
-                    if (ProgrammTemperaturen.Annahme(programm) is { } annahme) return (annahme, false);
+                    if (ProgrammTemperaturen.Annahme(programm) is { } annahme) return (annahme, ProgrammTemperaturen.AusMessdaten(programm));
                     return null;
                 }
 

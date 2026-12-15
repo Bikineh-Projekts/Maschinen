@@ -80,8 +80,79 @@ namespace MaschinenDataein.Controllers
 
             ViewData["PaginatedListItem"] = paginatedListItem;
             ViewData["IsShowId"]          = true;
+            ViewBag.Regelguete = BerechneRegelguete(model, aktiveMaschinenIds);
 
             return View("Index", modelView);
+        }
+
+        /// <summary>
+        /// Regelgüte je Maschine und Werkzeug im Filterzeitraum – vollständig in der Datenbank aggregiert
+        /// (Summen, Quadratsummen, 2-K-Klassen), damit auch Millionen Messwerte schnell bleiben.
+        /// Nur gültige Rohwerte (siehe SiteHelper.IstGueltig/SollGueltig); alle Rohwerte in 1/10 °C.
+        /// </summary>
+        private List<RegelgueteMaschine> BerechneRegelguete(FilterModelView filter, List<long> aktiveIds)
+        {
+            var namen = DropDownListHelper.GetAktiveMaschinen(_context).ToDictionary(m => m.Id, m => m.Bezeichnung);
+            var basis = _context.Temperaturdaten.AsNoTracking()
+                .ImZeitraum(filter.DatumVon, filter.DatumBis)
+                .FuerAktiveMaschinen(filter.MaschinenId, aktiveIds)
+                .Where(x => x.Isstemp1 >= SiteHelper.IstMin && x.Isstemp1 <= SiteHelper.IstMax
+                         && x.Isstemp2 >= SiteHelper.IstMin && x.Isstemp2 <= SiteHelper.IstMax
+                         && x.Solltemp1 >= SiteHelper.SollMin && x.Solltemp1 <= SiteHelper.SollMax
+                         && x.Solltemp2 >= SiteHelper.SollMin && x.Solltemp2 <= SiteHelper.SollMax);
+
+            // Kennzahlen je Maschine und Programm (Form = Werkzeug 1, Siegel = Werkzeug 2)
+            var summen = basis
+                .GroupBy(x => new { x.MaschinenId, x.PRnummer })
+                .Select(g => new
+                {
+                    g.Key.MaschinenId,
+                    g.Key.PRnummer,
+                    N = g.LongCount(),
+                    S1 = g.Sum(x => (x.Isstemp1 - x.Solltemp1) / 10.0),
+                    Q1 = g.Sum(x => (x.Isstemp1 - x.Solltemp1) / 10.0 * ((x.Isstemp1 - x.Solltemp1) / 10.0)),
+                    T1 = g.LongCount(x => x.Isstemp1 - x.Solltemp1 <= 50 && x.Solltemp1 - x.Isstemp1 <= 50),
+                    S2 = g.Sum(x => (x.Isstemp2 - x.Solltemp2) / 10.0),
+                    Q2 = g.Sum(x => (x.Isstemp2 - x.Solltemp2) / 10.0 * ((x.Isstemp2 - x.Solltemp2) / 10.0)),
+                    T2 = g.LongCount(x => x.Isstemp2 - x.Solltemp2 <= 50 && x.Solltemp2 - x.Isstemp2 <= 50)
+                })
+                .ToList();
+
+            // Histogramm in 2-K-Klassen (Rohwert 1/10 °C → Klasse = floor(Δ / 20))
+            var klassen1 = basis.GroupBy(x => new { x.MaschinenId, K = (int)Math.Floor((x.Isstemp1 - x.Solltemp1) / 20.0) })
+                .Select(g => new { g.Key.MaschinenId, g.Key.K, N = g.LongCount() }).ToList();
+            var klassen2 = basis.GroupBy(x => new { x.MaschinenId, K = (int)Math.Floor((x.Isstemp2 - x.Solltemp2) / 20.0) })
+                .Select(g => new { g.Key.MaschinenId, g.Key.K, N = g.LongCount() }).ToList();
+
+            int Klasse(int k) => (int)(Math.Clamp(k, -15, 14) * Regelguete.Klasse);   // Ränder sammeln Ausreißer
+
+            var ergebnis = new List<RegelgueteMaschine>();
+            foreach (var maschine in summen.Select(x => x.MaschinenId).Distinct().OrderBy(x => x))
+            {
+                var m = new RegelgueteMaschine { Maschine = namen.TryGetValue(maschine, out var n) ? n : $"Maschine {maschine}" };
+                var programme = new Dictionary<string, (Regelguete Form, Regelguete Siegel)>();
+                foreach (var z in summen.Where(x => x.MaschinenId == maschine))
+                {
+                    var name = ProgrammnamenHelper.GetName(maschine, z.PRnummer);
+                    name = string.IsNullOrWhiteSpace(name) ? $"Programm {z.PRnummer}" : name.Trim();
+                    var form = new Regelguete { N = z.N, Summe = z.S1, Quadratsumme = z.Q1, InToleranz5 = z.T1 };
+                    var siegel = new Regelguete { N = z.N, Summe = z.S2, Quadratsumme = z.Q2, InToleranz5 = z.T2 };
+                    m.Form.Hinzufuegen(form);
+                    m.Siegel.Hinzufuegen(siegel);
+                    if (!programme.TryGetValue(name, out var p)) programme[name] = p = (new Regelguete(), new Regelguete());
+                    p.Form.Hinzufuegen(form);
+                    p.Siegel.Hinzufuegen(siegel);
+                }
+                foreach (var k in klassen1.Where(x => x.MaschinenId == maschine))
+                    m.Form.Klassen[Klasse(k.K)] = m.Form.Klassen.GetValueOrDefault(Klasse(k.K)) + k.N;
+                foreach (var k in klassen2.Where(x => x.MaschinenId == maschine))
+                    m.Siegel.Klassen[Klasse(k.K)] = m.Siegel.Klassen.GetValueOrDefault(Klasse(k.K)) + k.N;
+
+                m.Programme = programme.Select(p => (p.Key, p.Value.Form, p.Value.Siegel))
+                    .OrderByDescending(p => p.Item2.N).ToList();
+                ergebnis.Add(m);
+            }
+            return ergebnis;
         }
 
         // ─────────────────────────────────────────────────────────────────────

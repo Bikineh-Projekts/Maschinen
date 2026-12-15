@@ -41,6 +41,15 @@ namespace MaschinenDataein.Helper
             return wert;
         }
 
+        // ── Gültigkeit der Rohwerte (alle in 1/10 °C) ──────────────────────────
+        // Die Steuerung meldet 10000 (= 1000,0 °C) wenn ein Fühler nicht liefert; Sollwerte < 50 °C entstehen
+        // beim Programmwechsel. Solche Werte NICHT umrechnen (Realistisch() würde 10000 zu 100 °C machen),
+        // sondern weglassen.
+        public const int IstMin = 200, IstMax = 2600;     // 20–260 °C
+        public const int SollMin = 500, SollMax = 2600;   // 50–260 °C
+        public static bool IstGueltig(int rohwert) => rohwert >= IstMin && rohwert <= IstMax;
+        public static bool SollGueltig(int rohwert) => rohwert >= SollMin && rohwert <= SollMax;
+
         /// <summary>Temperatur als Text mit einer Nachkommastelle, z. B. "100,0".</summary>
         public static string Text(decimal grad)
             => grad.ToString("0.0", System.Globalization.CultureInfo.GetCultureInfo("de-DE"));

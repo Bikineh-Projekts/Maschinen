@@ -92,6 +92,9 @@ namespace MaschinenDataein.Controllers
 
                 await foreach (var t in temperaturen.WithCancellation(ct))
                 {
+                    if (!SiteHelper.IstGueltig(t.Isstemp1) || !SiteHelper.IstGueltig(t.Isstemp2) ||
+                        !SiteHelper.SollGueltig(t.Solltemp1) || !SiteHelper.SollGueltig(t.Solltemp2)) continue;
+
                     // Skalierung zentral über SiteHelper (Isstemp2 ÷ 10)
                     var soll1 = (double)SiteHelper.Temperatur(t.Solltemp1);
                     var ist1 = (double)SiteHelper.Temperatur(t.Isstemp1);
@@ -118,12 +121,17 @@ namespace MaschinenDataein.Controllers
                 var ersatz = await _context.Temperaturdaten.AsNoTracking()
                     .Where(x => ids.Contains(x.MaschinenId))
                     .GroupBy(x => x.MaschinenId)
-                    .Select(g => new { MaschinenId = g.Key, Ist1 = g.Average(x => (double)x.Isstemp1), Ist2 = g.Average(x => (double)x.Isstemp2) })
+                    .Select(g => new
+                    {
+                        MaschinenId = g.Key,
+                        Ist1 = g.Average(x => x.Isstemp1 >= SiteHelper.IstMin && x.Isstemp1 <= SiteHelper.IstMax ? (double?)x.Isstemp1 : null),
+                        Ist2 = g.Average(x => x.Isstemp2 >= SiteHelper.IstMin && x.Isstemp2 <= SiteHelper.IstMax ? (double?)x.Isstemp2 : null)
+                    })
                     .ToListAsync(ct);
-                var ersatzJeMaschine = ersatz.ToDictionary(
+                var ersatzJeMaschine = ersatz.Where(e => e.Ist1.HasValue && e.Ist2.HasValue).ToDictionary(
                     e => e.MaschinenId,
-                    e => ((double)SiteHelper.Realistisch((decimal)e.Ist1),
-                          (double)SiteHelper.Realistisch((decimal)e.Ist2 / SiteHelper.Isstemp2Teiler)));
+                    e => ((double)SiteHelper.Realistisch((decimal)e.Ist1!.Value),
+                          (double)SiteHelper.Realistisch((decimal)e.Ist2!.Value / SiteHelper.Isstemp2Teiler)));
 
                 // ── 3. Laufzeit, Takte und Packungen aus den Leistungsdaten ──
                 //    Laufzeit: Zeit zwischen zwei Datensätzen, wenn dazwischen getaktet wurde und die Lücke ≤ 10 Min. ist.

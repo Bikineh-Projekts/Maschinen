@@ -1336,3 +1336,59 @@ main table td.mono { white-space: nowrap; }
     .vorschlag-grafik { overflow-x: auto; }
     .vorschlag-grafik svg { min-width: 640px; }
 }
+
+/* ==========================================================================
+   Temperatur: Regelgüte (Histogramm, Normalverteilung, Cpk)
+   ========================================================================== */
+.regelguete-maschine { font-size: 1rem; margin: .6rem 0 .5rem !important; }
+.regelguete-reihe { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-bottom: .75rem; }
+.regelguete-karte { margin: 0; background: var(--md-flaeche); border: 1px solid var(--md-rand); border-top: 3px solid var(--uhr-neutral); border-radius: var(--md-radius); padding: .75rem 1rem .6rem; }
+.regelguete-karte.gut { border-top-color: var(--uhr-gut); }
+.regelguete-karte.mittel { border-top-color: var(--uhr-mittel); }
+.regelguete-karte.schlecht { border-top-color: var(--uhr-schlecht); }
+.regelguete-karte figcaption { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; margin-bottom: .35rem; }
+.rg-titel { font-family: var(--md-schrift-eng); font-weight: 600; }
+.rg-cpk { font-size: .85rem; color: var(--md-text-2); }
+.rg-cpk strong { font-family: var(--md-schrift-mono); font-size: 1.25rem; font-weight: 500; color: var(--md-text); }
+.regelguete-karte.gut .rg-cpk strong { color: var(--uhr-gut); }
+.regelguete-karte.mittel .rg-cpk strong { color: var(--status-warnung-text); }
+.regelguete-karte.schlecht .rg-cpk strong { color: var(--uhr-schlecht); }
+.regelguete-karte svg { width: 100%; height: auto; display: block; }
+.regelguete .toleranz { fill: color-mix(in srgb, var(--uhr-gut) 8%, transparent); }
+.regelguete .klasse.gut { fill: color-mix(in srgb, var(--uhr-gut) 70%, var(--md-flaeche)); }
+.regelguete .klasse.mittel { fill: color-mix(in srgb, var(--uhr-mittel) 75%, var(--md-flaeche)); }
+.regelguete .klasse.schlecht { fill: color-mix(in srgb, var(--uhr-schlecht) 70%, var(--md-flaeche)); }
+.regelguete .normal { fill: none; stroke: var(--md-text); stroke-width: 2; }
+.regelguete .null { stroke: var(--md-text-3); stroke-dasharray: 2 3; }
+.regelguete .mu { stroke: var(--viz-2); stroke-width: 1.5; }
+.regelguete .grund { stroke: var(--md-linie-stark); }
+.regelguete .achse { font-family: var(--md-schrift-mono); font-size: 10px; fill: var(--md-text-3); }
+.rg-zahlen { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .3rem; margin: .4rem 0 0; }
+.rg-zahlen dt { font-family: var(--md-schrift-eng); font-weight: 500; font-size: .76rem; color: var(--md-text-3); }
+.rg-zahlen dd { margin: 0; font-family: var(--md-schrift-mono); font-size: .9rem; }
+.cpk { font-weight: 600; }
+.cpk.gut { color: var(--uhr-gut); } .cpk.mittel { color: var(--status-warnung-text); } .cpk.schlecht { color: var(--uhr-schlecht); }
+@media (max-width: 767.98px) { .regelguete-reihe { grid-template-columns: 1fr; } .rg-zahlen { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Vorschlag – vereinfachte Kopfzeile, Fußnote und Liste */
+.vorschlag-kern { margin: 0; color: var(--md-text-2); font-size: .92rem; }
+.vorschlag-kern strong { color: var(--uhr-gut); font-size: 1.2rem; font-weight: 600; }
+.vorschlag-ersparnis { margin-left: .5rem; padding: .05rem .4rem; border-radius: var(--md-radius); background: color-mix(in srgb, var(--uhr-gut) 14%, transparent); color: var(--uhr-gut); font-family: var(--md-schrift-mono); font-weight: 600; font-size: .85rem; }
+.vorschlag-fuss { margin: .3rem 0 0; font-size: .8rem; color: var(--md-text-3); }
+.vorschlag-details { margin-top: .4rem; font-size: .88rem; }
+.vorschlag-details summary { cursor: pointer; color: var(--md-text-2); font-family: var(--md-schrift-eng); font-weight: 500; }
+.vorschlag-details ol { margin: .4rem 0 0; padding-left: 1.4rem; columns: 2; column-gap: 2rem; }
+.vorschlag-details li { break-inside: avoid; margin-bottom: .15rem; }
+.vorschlag-details li .mono { color: var(--md-text-3); font-size: .82rem; }
+@media (max-width: 767.98px) { .vorschlag-details ol { columns: 1; } }
+
+/* Produktion: Regression Packungen = a + b · Laufzeit */
+.regression-karte { background: var(--md-flaeche); border: 1px solid var(--md-rand); border-radius: var(--md-radius); padding: .9rem 1.1rem .6rem; }
+.regression-karte svg { width: 100%; height: auto; display: block; }
+.regression .raster { stroke: var(--md-rand-leise); }
+.regression .grund { stroke: var(--md-linie-stark); }
+.regression .achse { font-family: var(--md-schrift-mono); font-size: 11px; fill: var(--md-text-3); }
+.regression circle { fill-opacity: .55; }
+.regression .gerade { stroke-width: 2.5; stroke-linecap: round; }
+.regression-tabelle { margin-bottom: 0; }
+.legende-punkt { display: inline-block; width: .65rem; height: .65rem; border-radius: 50%; margin-right: .45rem; vertical-align: .05rem; }

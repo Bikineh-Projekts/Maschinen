@@ -1,0 +1,101 @@
+@* Regression je Programm: Packungen = a + b · Laufzeit (Streudiagramm mit Geraden, Kennzahlen darunter) *@
+@using MaschinenDataein.Models.ModelView
+@model ProduktionModelView
+@{
+    var de = System.Globalization.CultureInfo.GetCultureInfo("de-DE");
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+    string Z(double v) => v.ToString("0.#", inv);
+    var mehrereMaschinen = Model.Laeufe.Select(l => l.MaschinenId).Distinct().Count() > 1;
+
+    var geraden = Model.Laeufe
+        .GroupBy(l => (l.Maschine, l.Programm))
+        .Select(g => Regressionsgerade.Berechnen(g.Key.Programm, g.Key.Maschine, g))
+        .Where(r => r != null).Select(r => r!)
+        .OrderByDescending(r => r.Punkte.Sum(pt => pt.Packungen))
+        .Take(6)
+        .ToList();
+
+    const double W = 820, H = 300, L = 60, R = 16, Oben = 14, Unten = 262;
+    var xMax = geraden.Count > 0 ? geraden.SelectMany(r => r.Punkte).Max(pt => pt.Stunden) : 1;
+    var yMax = geraden.Count > 0 ? geraden.SelectMany(r => r.Punkte).Max(pt => pt.Packungen) : 1;
+    double SchrittX(double max) => max <= 2 ? 0.5 : max <= 6 ? 1 : max <= 12 ? 2 : 4;
+    var sx = SchrittX(xMax);
+    xMax = Math.Ceiling(xMax / sx) * sx;
+    var sy = Math.Pow(10, Math.Floor(Math.Log10(Math.Max(1, yMax / 4))));
+    sy = yMax / sy > 8 ? sy * 2.5 : sy;
+    yMax = Math.Ceiling(yMax / sy) * sy;
+    double X(double h) => L + (W - L - R) * h / xMax;
+    double Y(double p) => Unten - (Unten - Oben) * Math.Clamp(p, 0, yMax) / yMax;
+}
+
+@if (geraden.Count > 0)
+{
+    <section class="regression mt-4 mb-4" aria-labelledby="regression-titel">
+        <h2 class="abschnitt" id="regression-titel">Leistung je Programm – Regression</h2>
+        <p class="seiten-einleitung">
+            Jeder Punkt ist ein Produktionslauf. Die Gerade <span class="mono">Packungen = a + b · Laufzeit</span> (kleinste Quadrate) trennt
+            die echte Leistung <strong>b</strong> (Packungen je Stunde) vom Verlust beim Anlauf <strong>a</strong>.
+            R² nahe 1 = das Programm läuft gleichmäßig.
+        </p>
+
+        <div class="regression-karte">
+            <svg viewBox="0 0 @Z(W) @Z(H)" role="img"
+                 aria-label="@("Regression: " + string.Join(", ", geraden.Select(g => $"{g.Programm} {g.B:0} Packungen je Stunde")))">
+                @for (var p = 0.0; p <= yMax + 0.001; p += sy)
+                {
+                    <g>
+                        <line class="raster" x1="@Z(L)" y1="@Z(Y(p))" x2="@Z(W - R)" y2="@Z(Y(p))" />
+                        <text class="achse" x="@Z(L - 8)" y="@Z(Y(p) + 4)" text-anchor="end">@p.ToString("N0", de)</text>
+                    </g>
+                }
+                <g>
+                    @for (var h = 0.0; h <= xMax + 0.001; h += sx)
+                    {
+                        <g><text class="achse" x="@Z(X(h))" y="@Z(Unten + 16)" text-anchor="middle">@h.ToString("0.#", de) h</text></g>
+                    }
+                </g>
+                <line class="grund" x1="@Z(L)" y1="@Z(Unten)" x2="@Z(W - R)" y2="@Z(Unten)" />
+
+                @for (int i = 0; i < geraden.Count; i++)
+                {
+                    var g = geraden[i];
+                    var farbe = $"var(--viz-{i + 1})";
+                    var bis = g.Punkte.Max(pt => pt.Stunden);
+                    var von = Math.Max(0, g.B > 0 && g.A < 0 ? -g.A / g.B : 0);
+                    <g class="reihe">
+                        @foreach (var (h, p) in g.Punkte)
+                        {
+                            <circle cx="@Z(X(h))" cy="@Z(Y(p))" r="3.5" style="fill:@farbe">
+                                <title>@g.Programm · @h.ToString("0.0", de) h · @p.ToString("N0", de) Packungen</title>
+                            </circle>
+                        }
+                        <line class="gerade" x1="@Z(X(von))" y1="@Z(Y(g.A + g.B * von))" x2="@Z(X(bis))" y2="@Z(Y(g.A + g.B * bis))" style="stroke:@farbe" />
+                    </g>
+                }
+            </svg>
+
+            <div class="table-responsive mt-2">
+                <table class="table regression-tabelle">
+                    <thead>
+                        <tr><th>Programm</th><th>Läufe</th><th>b · Leistung</th><th>a · Anlauf</th><th>R²</th></tr>
+                    </thead>
+                    <tbody>
+                        @for (int i = 0; i < geraden.Count; i++)
+                        {
+                            var g = geraden[i];
+                            <tr>
+                                <td class="fw-semibold"><span class="legende-punkt" style="background:var(--viz-@(i + 1))"></span>@g.Programm@(mehrereMaschinen ? " · " + g.Maschine : "")</td>
+                                <td class="mono">@g.N</td>
+                                <td class="mono">@g.B.ToString("N0", de) Pack./h</td>
+                                <td class="mono" title="Achsenabschnitt a in Packungen">
+                                    @((Math.Abs(g.A) < 0.5 ? 0 : g.A).ToString("N0", de))@if (g.AnlaufMinuten is double m) {<span class="text-muted"> ≈ @m.ToString("0", de) min</span>}
+                                </td>
+                                <td class="mono"><span class="cpk @(g.R2 >= 0.9 ? "gut" : g.R2 >= 0.7 ? "mittel" : "schlecht")">@g.R2.ToString("0.00", de)</span></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+}

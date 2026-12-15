@@ -52,17 +52,6 @@
             }).ToList()
         });
 
-        var mitLeistung = Model.Programme.Where(p => p.PackungenProStunde.HasValue).OrderByDescending(p => p.PackungenProStunde).ToList();
-        analyse.Diagramme.Add(new Diagramm
-        {
-            Titel = "Leistung je Programm",
-            Hinweis = "Packungen je Laufstunde · mehr ist besser",
-            Art = DiagrammArt.BalkenWaagrecht,
-            Einheit = "Pack./h",
-            Beschriftungen = mitLeistung.Select(p => Name(p.Programm, p.Maschine)).ToList(),
-            Reihen = new List<Reihe> { new() { Name = "Packungen je Stunde", Farbe = "viz-1", Werte = mitLeistung.Select(p => (double?)Math.Round(p.PackungenProStunde!.Value)).ToList() } }
-        });
-
         var mitEnergie = Model.Programme.Where(p => p.KjJePackung.HasValue).OrderBy(p => p.KjJePackung).ToList();
         analyse.Diagramme.Add(new Diagramm
         {
@@ -70,28 +59,11 @@
             Hinweis = "kJ · weniger ist besser",
             Art = DiagrammArt.BalkenWaagrecht,
             Einheit = "kJ",
+            Breit = true,
             Beschriftungen = mitEnergie.Select(p => Name(p.Programm, p.Maschine)).ToList(),
             Reihen = new List<Reihe> { new() { Name = "kJ je Packung", Farbe = "viz-3", Werte = mitEnergie.Select(p => (double?)Math.Round(p.KjJePackung!.Value, 1)).ToList() } }
         });
 
-        var mitMse = Model.Programme.Where(p => p.Messwerte > 0).ToList();
-        if (mitMse.Count > 0)
-        {
-            analyse.Diagramme.Add(new Diagramm
-            {
-                Titel = "Temperatur-MSE je Programm",
-                Hinweis = "K² · Ist – Soll quadriert · weniger ist besser",
-                Art = DiagrammArt.BalkenWaagrecht,
-                Einheit = "K²",
-                Breit = true,
-                Beschriftungen = mitMse.Select(p => Name(p.Programm, p.Maschine)).ToList(),
-                Reihen = new List<Reihe>
-                {
-                    new() { Name = "Formwerkzeug", Farbe = "viz-1", Werte = mitMse.Select(p => (double?)Math.Round(p.Mse1 ?? 0, 1)).ToList() },
-                    new() { Name = "Siegelwerkzeug", Farbe = "viz-2", Werte = mitMse.Select(p => (double?)Math.Round(p.Mse2 ?? 0, 1)).ToList() }
-                }
-            });
-        }
     }
 }
 
@@ -121,14 +93,15 @@ else
 
     @await Html.PartialAsync("_Analyse", analyse)
 
+    @await Html.PartialAsync("_Regression", Model)
+
     @if (Model.Vorschlaege.Count > 0)
     {
         <section class="vorschlaege mt-4 mb-4" aria-labelledby="vorschlag-titel">
             <h2 class="abschnitt" id="vorschlag-titel">Vorschlag: Reihenfolge der Programme</h2>
             <p class="seiten-einleitung">
-                Programme nach Solltemperatur des Siegelwerkzeugs geordnet wie eine Glockenkurve: der Tag beginnt mit dem kühlsten Programm,
-                die heißesten laufen in der Mitte, zum Schichtende wird es wieder kühler. So heizt und kühlt das Werkzeug seltener um.
-                Blocklänge = Ø Laufzeit je Produktionstag im gewählten Zeitraum.
+                Kühl beginnen, heiß in der Mitte, kühl enden – nach Siegel-Solltemperatur. Das Werkzeug muss so seltener umheizen.
+                Balken = Programm (Breite = Ø Laufzeit je Tag), Linie = angepasste Gauß-Kurve.
                 @if (Model.Vorschlaege.Any(v => v.HatAnnahmen))
                 {
                     <span class="geschaetzt">Gestrichelte Blöcke: Solltemperatur angenommen, nicht gemessen.</span>

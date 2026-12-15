@@ -12,5 +12,10 @@
 
     @await Html.PartialAsync("_PartialFilter")
 
+    @if (ViewBag.Regelguete is List<RegelgueteMaschine> guete)
+    {
+        @await Html.PartialAsync("_Regelguete", guete)
+    }
+
     @await Html.PartialAsync("_TemperaturdatenTable", Model)
 </div>

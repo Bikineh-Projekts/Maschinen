@@ -9,6 +9,9 @@
 
     // REGEL (siehe SiteHelper): NUR Isstemp2 ÷ 10, alle anderen unverändert
     string Temp(decimal grad) => SiteHelper.Text(grad) + " °C";
+    // Fühler liefert nicht (Rohwert 10000) oder Sollwert beim Programmwechsel → "–"
+    string Ist(int roh, bool teilen) => SiteHelper.IstGueltig(roh) ? Temp(teilen ? SiteHelper.Isstemp2(roh) : SiteHelper.Temperatur(roh)) : "–";
+    string Soll(int roh) => SiteHelper.SollGueltig(roh) ? Temp(SiteHelper.Temperatur(roh)) : "–";
 }
 
 @if (Model != null && Model.Count > 0)
@@ -25,10 +28,10 @@
                         <th>Zeitstempel</th>
                         <th>Maschine</th>
                         <th>PR-Name</th>
-                        <th class="text-end">Soll 1</th>
-                        <th class="text-end">Unterfolie (Ist 1)</th>
-                        <th class="text-end">Soll 2</th>
-                        <th class="text-end">Oberfolie (Ist 2)</th>
+                        <th class="text-end">Formwerkzeug Soll</th>
+                        <th class="text-end">Formwerkzeug Ist</th>
+                        <th class="text-end">Siegelwerkzeug Soll</th>
+                        <th class="text-end">Siegelwerkzeug Ist</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -44,10 +47,10 @@
                             </td>
                             <td>@(TemperaturDaten.Maschine ?? "–")</td>
                             <td>@(string.IsNullOrWhiteSpace(TemperaturDaten.Name) ? "–" : TemperaturDaten.Name)</td>
-                            <td class="text-end text-muted">@Temp(SiteHelper.Temperatur(TemperaturDaten.Solltemp1))</td>
-                            <td class="text-end fw-semibold">@Temp(SiteHelper.Temperatur(TemperaturDaten.Isstemp1))</td>
-                            <td class="text-end text-muted">@Temp(SiteHelper.Temperatur(TemperaturDaten.Solltemp2))</td>
-                            <td class="text-end fw-semibold">@Temp(SiteHelper.Isstemp2(TemperaturDaten.Isstemp2))</td>
+                            <td class="text-end text-muted">@Soll(TemperaturDaten.Solltemp1)</td>
+                            <td class="text-end fw-semibold">@Ist(TemperaturDaten.Isstemp1, false)</td>
+                            <td class="text-end text-muted">@Soll(TemperaturDaten.Solltemp2)</td>
+                            <td class="text-end fw-semibold">@Ist(TemperaturDaten.Isstemp2, true)</td>
                         </tr>
                     }
                 </tbody>

@@ -1,0 +1,105 @@
+@* Regelgüte: Histogramm der Abweichung Ist − Soll (2-K-Klassen) mit angepasster Normalverteilung und Cpk *@
+@using MaschinenDataein.Models.ModelView
+@model List<RegelgueteMaschine>
+@{
+    var de = System.Globalization.CultureInfo.GetCultureInfo("de-DE");
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+    string Z(double v) => v.ToString("0.#", inv);
+    string Zahl(double v, string f = "0.0") => (Math.Abs(v) < 0.05 ? 0 : v).ToString(f, de);
+    string Cpk(Regelguete g) => g.Cpk is double c ? c.ToString("0.00", de) : "–";
+}
+
+@if (Model.Any(x => x.Form.N > 0))
+{
+    <section class="regelguete mb-4" aria-labelledby="regelguete-titel">
+        <h2 class="abschnitt" id="regelguete-titel">Regelgüte im Zeitraum</h2>
+        <p class="seiten-einleitung">
+            Wie gut hält die Regelung den Sollwert? Balken = Häufigkeit der Abweichung Ist − Soll, Kurve = angepasste Normalverteilung.
+            <strong>Cpk</strong> misst die Fähigkeit gegen das Toleranzband ±@Regelguete.Toleranz.ToString("0", de) K: ab 1,33 fähig, unter 1,0 nicht fähig.
+            Anlauf und Programmwechsel zählen mit und drücken den Cpk – den Normalbetrieb zeigt der Anteil <em>in ±5 K</em>.
+        </p>
+
+        @foreach (var m in Model.Where(x => x.Form.N > 0))
+        {
+            <h3 class="regelguete-maschine">@m.Maschine</h3>
+            <div class="regelguete-reihe">
+                @foreach (var (titel, g) in new[] { ("Formwerkzeug", m.Form), ("Siegelwerkzeug", m.Siegel) })
+                {
+                    const double W = 420, H = 170, L = 8, R = 8, Oben = 10, Unten = 140;
+                    double X(double k) => L + (W - L - R) * (k + Regelguete.Spanne) / (2 * Regelguete.Spanne);
+                    var maxN = Math.Max(1, g.Klassen.Count > 0 ? g.Klassen.Values.Max() : 1);
+                    // Erwartete Häufigkeit je Klasse aus der Normalverteilung: N · Klassenbreite · φ(x)
+                    double Dichte(double x) => g.Sigma > 0 ? g.N * Regelguete.Klasse / (g.Sigma * Math.Sqrt(2 * Math.PI)) * Math.Exp(-Math.Pow(x - g.Mu, 2) / (2 * g.Sigma * g.Sigma)) : 0;
+                    var hoechste = Math.Max(maxN, Dichte(g.Mu));
+                    double Y(double n) => Unten - (Unten - Oben) * n / hoechste;
+                    var kurve = string.Join(" ", Enumerable.Range(0, 121).Select(i =>
+                    {
+                        var x = -Regelguete.Spanne + 2 * Regelguete.Spanne * i / 120.0;
+                        return $"{Z(X(x))},{Z(Y(Dichte(x)))}";
+                    }));
+
+                    <figure class="regelguete-karte @g.Stufe">
+                        <figcaption>
+                            <span class="rg-titel">@titel</span>
+                            <span class="rg-cpk" title="Prozessfähigkeit gegen ±@Regelguete.Toleranz.ToString("0", de) K">Cpk <strong>@Cpk(g)</strong> · @g.StufeText</span>
+                        </figcaption>
+                        <svg viewBox="0 0 @Z(W) @Z(H)" role="img"
+                             aria-label="@($"{titel}: Abweichung Mittelwert {Zahl(g.Mu)} K, Streuung {Zahl(g.Sigma)} K, Cpk {Cpk(g)}")">
+                            <rect class="toleranz" x="@Z(X(-Regelguete.Toleranz))" y="@Z(Oben)" width="@Z(X(Regelguete.Toleranz) - X(-Regelguete.Toleranz))" height="@Z(Unten - Oben)" />
+                            @foreach (var (klasse, anzahl) in g.Klassen.OrderBy(k => k.Key))
+                            {
+                                var mitte = klasse + Regelguete.Klasse / 2;
+                                var zone = Math.Abs(mitte) <= 5 ? "gut" : Math.Abs(mitte) <= Regelguete.Toleranz ? "mittel" : "schlecht";
+                                <rect class="klasse @zone" x="@Z(X(klasse) + 0.5)" y="@Z(Y(anzahl))" width="@Z(X(klasse + Regelguete.Klasse) - X(klasse) - 1)" height="@Z(Unten - Y(anzahl))">
+                                    <title>@klasse.ToString(de) … @((klasse + Regelguete.Klasse).ToString(de)) K: @anzahl.ToString("N0", de) Messwerte</title>
+                                </rect>
+                            }
+                            <polyline class="normal" points="@kurve" />
+                            <line class="null" x1="@Z(X(0))" y1="@Z(Oben)" x2="@Z(X(0))" y2="@Z(Unten)" />
+                            <line class="mu" x1="@Z(X(Math.Clamp(g.Mu, -Regelguete.Spanne, Regelguete.Spanne)))" y1="@Z(Oben)" x2="@Z(X(Math.Clamp(g.Mu, -Regelguete.Spanne, Regelguete.Spanne)))" y2="@Z(Unten)" />
+                            <line class="grund" x1="@Z(L)" y1="@Z(Unten)" x2="@Z(W - R)" y2="@Z(Unten)" />
+                            <g>
+                                @foreach (var t in new[] { -30, -20, -10, 0, 10, 20, 30 })
+                                {
+                                    <g><text class="achse" x="@Z(X(t))" y="@Z(Unten + 15)" text-anchor="middle">@(t > 0 ? "+" : "")@t</text></g>
+                                }
+                            </g>
+                        </svg>
+                        <dl class="rg-zahlen">
+                            <div><dt>Mittelwert μ</dt><dd>@(g.Mu > 0.05 ? "+" : "")@Zahl(g.Mu) K</dd></div>
+                            <div><dt>Streuung σ</dt><dd>@Zahl(g.Sigma) K</dd></div>
+                            <div><dt>in ±5 K</dt><dd>@Zahl(g.AnteilInToleranz5, "0") %</dd></div>
+                            <div><dt>Messwerte</dt><dd>@g.N.ToString("N0", de)</dd></div>
+                        </dl>
+                    </figure>
+                }
+            </div>
+
+            @if (m.Programme.Count > 1)
+            {
+                <div class="tabelle-karte mb-3">
+                    <div class="table-responsive">
+                        <table class="table">
+                            <thead>
+                                <tr><th>Programm</th><th>Messwerte</th><th>Form μ ± σ</th><th>Form Cpk</th><th>Siegel μ ± σ</th><th>Siegel Cpk</th></tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var p in m.Programme)
+                                {
+                                    <tr>
+                                        <td class="fw-semibold">@p.Programm</td>
+                                        <td class="mono">@p.Form.N.ToString("N0", de)</td>
+                                        <td class="mono">@Zahl(p.Form.Mu) ± @Zahl(p.Form.Sigma) K</td>
+                                        <td class="mono"><span class="cpk @p.Form.Stufe">@Cpk(p.Form)</span></td>
+                                        <td class="mono">@Zahl(p.Siegel.Mu) ± @Zahl(p.Siegel.Sigma) K</td>
+                                        <td class="mono"><span class="cpk @p.Siegel.Stufe">@Cpk(p.Siegel)</span></td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            }
+        }
+    </section>
+}

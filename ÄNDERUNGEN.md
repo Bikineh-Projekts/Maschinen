@@ -180,3 +180,25 @@ Render-Dashboard per User Secrets setzen (Rechtsklick Projekt → „Geheime Ben
   (1000 → 100,0 °C, 10000 → 100,0 °C, 20000 → 200,0 °C). Isstemp2 wird vorher wie bisher ÷ 10 geteilt.
 - Gilt überall: Startseite, Temperatur-Tabelle, Diagramme, Abweichung, Bias und RMSE (alles über SiteHelper).
 - Obergrenze auf 250 °C gesenkt (Form-/Siegeltemperaturen ca. 20–200 °C): 900 → 90,0 °C, 450 → 45,0 °C.
+
+## Update 12 – Messdaten der Masterarbeit, Regelgüte, Regression
+- **Import** (`Helper/TemperaturImport.cs`, einmalig beim Start): `Daten/Temperaturdaten_10s.csv.gz`
+  (Temperaturdaten.csv, 22.11.2024 – 08.05.2025, auf einen Wert je 10 s und Maschine ausgedünnt, 479.396 Zeilen)
+  wird per COPY in „Temperaturdaten“ geschrieben – nur wenn die Tabelle weniger als 100.000 Zeilen hat und
+  nur außerhalb bereits vorhandener Zeiträume je Maschine. Das Log nennt die Anzahl und die höchste Id davor
+  (Rückgängig: `DELETE FROM "Temperaturdaten" WHERE "Id" > <Id aus dem Log>;`).
+- In der CSV wechselt die Belegung der Ist-Spalten (M2 ab 24.03.2025, M1 im April). Beim Ausdünnen wurde
+  je Maschine und Tag geprüft, welche Ist-Spalte zu Solltemp1 passt, und auf die Konvention der Datenbank
+  gebracht (Spalte Isstemp2 = Formwerkzeug).
+- **Gültige Werte** (`SiteHelper.IstGueltig/SollGueltig`): Ist 20–260 °C, Soll 50–260 °C. 10000 (Fühler liefert nicht)
+  und Soll-Sprünge beim Programmwechsel werden nicht mehr als Temperatur angezeigt oder gerechnet
+  (Startseite, Energie, Produktion, Temperatur-Tabelle zeigt „–“).
+- **Temperatur → Regelgüte**: je Maschine und Werkzeug Histogramm der Abweichung Ist − Soll (2-K-Klassen) mit
+  angepasster Normalverteilung, μ, σ, Anteil in ±5 K und Cpk = min(10 − μ, μ + 10) / 3σ
+  (Toleranz ±10 K aus der Masterarbeit). Je Programm als Tabelle. Aggregation in der Datenbank.
+- **Produktion → Regression** je Programm: Packungen = a + b · Laufzeit (kleinste Quadrate über alle Läufe,
+  ab 3 Läufen). b = Leistung, a = Anlaufverlust (≈ −a/b Minuten), R². Ersetzt die Balken „Leistung je Programm“;
+  die MSE-Balken entfallen (Regelgüte jetzt auf der Temperaturseite).
+- **Vorschlag Reihenfolge** vereinfacht: eine Kennzahl (Temperatursprünge vorher → nachher), Balken + Gauß-Kurve
+  aus Kleinste-Quadrate-Anpassung mit R²; Liste einklappbar. Solltemperaturen je Programm jetzt aus den
+  Messdaten (Median); nur KOCHSCHINK und 6.2 GAS HF bleiben Annahme.

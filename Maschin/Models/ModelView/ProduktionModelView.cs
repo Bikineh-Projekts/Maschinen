@@ -151,5 +151,103 @@ namespace MaschinenDataein.Models.ModelView
         public double SpruengeVorschlag { get; set; }
         public int Tage { get; set; }
         public bool HatAnnahmen => Schritte.Any(s => !s.Gemessen);
+
+        private GaussAnpassung? _anpassung;
+        /// <summary>Gauß-Kurve nach der Methode der kleinsten Quadrate (einmal berechnet).</summary>
+        public GaussAnpassung Anpassung => _anpassung ??= GaussAnpassung.Berechnen(this);
+    }
+
+    /// <summary>
+    /// Kleinste-Quadrate-Anpassung T(t) = B + A · e^(−(t − μ)² / 2σ²) an den Temperaturverlauf des Vorschlags
+    /// (Treppenfunktion der Siegel-Sollwerte, alle 5 min abgetastet). Für jedes (μ, σ) im Raster werden A und B
+    /// linear gelöst; gewählt wird das Paar mit der kleinsten Fehlerquadratsumme. R² = 1 − SQ_Rest / SQ_Gesamt
+    /// sagt, wie gut der Plan einer Glocke folgt (1 = perfekt).
+    /// </summary>
+    public record GaussAnpassung(double B, double A, double Mu, double Sigma, double R2)
+    {
+        public double Wert(double t) => Sigma > 0 ? B + A * Math.Exp(-Math.Pow(t - Mu, 2) / (2 * Sigma * Sigma)) : B;
+
+        public static GaussAnpassung Berechnen(ReihenfolgeVorschlag v)
+        {
+            if (v.Schritte.Count == 0) return new(0, 0, 0, 0, 0);
+            var t0 = v.Schritte.First().StartStunde;
+            var t1 = v.Schritte.Last().EndeStunde;
+            var punkte = new List<(double T, double Y)>();
+            for (var t = t0 + 1 / 24.0; t < t1; t += 1 / 12.0)
+            {
+                var s = v.Schritte.FirstOrDefault(x => t >= x.StartStunde && t < x.EndeStunde) ?? v.Schritte.Last();
+                punkte.Add((t, s.SiegelSoll));
+            }
+            var mittel = punkte.Average(p => p.Y);
+            var sqGesamt = punkte.Sum(p => Math.Pow(p.Y - mittel, 2));
+            if (punkte.Count < 3 || sqGesamt < 1e-9) return new(mittel, 0, (t0 + t1) / 2, (t1 - t0) / 4, 0);
+
+            var dauer = t1 - t0;
+            GaussAnpassung? beste = null;
+            var besteSq = double.MaxValue;
+            for (var i = 0; i <= 60; i++)
+            for (var j = 1; j <= 40; j++)
+            {
+                var mu = t0 + dauer * i / 60.0;
+                var sigma = dauer * j / 80.0;
+                // lineare Kleinste Quadrate für y = B + A·g
+                double n = punkte.Count, sg = 0, sgg = 0, sy = 0, sgy = 0;
+                foreach (var (t, y) in punkte)
+                {
+                    var g = Math.Exp(-Math.Pow(t - mu, 2) / (2 * sigma * sigma));
+                    sg += g; sgg += g * g; sy += y; sgy += g * y;
+                }
+                var nenner = n * sgg - sg * sg;
+                if (Math.Abs(nenner) < 1e-12) continue;
+                var a = (n * sgy - sg * sy) / nenner;
+                var b = (sy - a * sg) / n;
+                var sq = punkte.Sum(p => Math.Pow(p.Y - (b + a * Math.Exp(-Math.Pow(p.T - mu, 2) / (2 * sigma * sigma))), 2));
+                if (sq < besteSq) { besteSq = sq; beste = new(b, a, mu, sigma, 1 - sq / sqGesamt); }
+            }
+            return beste ?? new(mittel, 0, (t0 + t1) / 2, dauer / 4, 0);
+        }
+    }
+}
+
+namespace MaschinenDataein.Models.ModelView
+{
+    /// <summary>
+    /// Lineare Regression (kleinste Quadrate) je Programm über alle Läufe: Packungen = a + b · Laufstunden.
+    /// b = Packungen je Laufstunde im eingeschwungenen Betrieb, a = Achsenabschnitt
+    /// (negativ = Verlust beim Anlauf, z. B. Aufheizen und Einrichten), R² = Güte der Geraden.
+    /// </summary>
+    public class Regressionsgerade
+    {
+        public const int MindestLaeufe = 3;
+
+        public string Programm { get; set; } = "";
+        public string Maschine { get; set; } = "";
+        public List<(double Stunden, double Packungen)> Punkte { get; set; } = new();
+        public double A { get; set; }
+        public double B { get; set; }
+        public double R2 { get; set; }
+        public int N => Punkte.Count;
+        /// <summary>Anlaufverlust in Minuten Produktion: −a / b.</summary>
+        public double? AnlaufMinuten => B > 0 && A < 0 ? -A / B * 60 : null;
+
+        public static Regressionsgerade? Berechnen(string programm, string maschine, IEnumerable<ProduktionsLauf> laeufe)
+        {
+            var punkte = laeufe.Where(l => l.Laufstunden > 0.05).Select(l => (l.Laufstunden, (double)l.Packungen)).ToList();
+            if (punkte.Count < MindestLaeufe) return null;
+            var mx = punkte.Average(p => p.Item1);
+            var my = punkte.Average(p => p.Item2);
+            var sxx = punkte.Sum(p => (p.Item1 - mx) * (p.Item1 - mx));
+            if (sxx < 1e-9) return null;
+            var sxy = punkte.Sum(p => (p.Item1 - mx) * (p.Item2 - my));
+            var b = sxy / sxx;
+            var a = my - b * mx;
+            var sqGesamt = punkte.Sum(p => Math.Pow(p.Item2 - my, 2));
+            var sqRest = punkte.Sum(p => Math.Pow(p.Item2 - (a + b * p.Item1), 2));
+            return new Regressionsgerade
+            {
+                Programm = programm, Maschine = maschine, Punkte = punkte, A = a, B = b,
+                R2 = sqGesamt > 0 ? 1 - sqRest / sqGesamt : 0
+            };
+        }
     }
 }

@@ -21,12 +21,12 @@
     double X(double stunde) => L + (W - L - R) * (stunde - tStart) / (tEnde - tStart);
     double Y(double grad) => Unten - (Unten - Oben) * (grad - yMin) / (yMax - yMin);
 
-    // Glockenkurve: Tmin + (Tmax − Tmin) · e^(−(t − μ)² / 2σ²)
+    // Gauß-Kurve aus der Kleinste-Quadrate-Anpassung: T(t) = B + A · e^(−(t − μ)² / 2σ²)
+    var fit = Model.Anpassung;
     var kurve = string.Join(" ", Enumerable.Range(0, 121).Select(i =>
     {
         var t = tStart + (tEnde - tStart) * i / 120.0;
-        var g = Model.TempMin + (Model.TempMax - Model.TempMin) * Math.Exp(-Math.Pow(t - Model.Mu, 2) / (2 * Model.Sigma * Model.Sigma));
-        return $"{Z(X(t))},{Z(Y(g))}";
+        return $"{Z(X(t))},{Z(Y(Math.Clamp(fit.Wert(t), yMin, yMax)))}";
     }));
     var ersparnis = Model.SpruengeIst > 0 ? (1 - Model.SpruengeVorschlag / Model.SpruengeIst) * 100 : 0;
 }
@@ -34,18 +34,17 @@
 <article class="vorschlag">
     <header class="vorschlag-kopf">
         <h3>@Model.Maschine</h3>
-        <dl class="vorschlag-zahlen">
-            <div><dt>Temperatursprünge je Tag</dt><dd>@Model.SpruengeIst.ToString("N0", de) K → <strong>@Model.SpruengeVorschlag.ToString("N0", de) K</strong>@(ersparnis > 0.5 ? $" (−{ersparnis.ToString("0", de)} %)" : "")</dd></div>
-            <div><dt>Heißeste Phase μ ± σ</dt><dd>@Uhr(Model.Mu) ± @Model.Sigma.ToString("0.0", de) h</dd></div>
-            <div><dt>Siegeltemperatur Ø ± σ</dt><dd>@Model.MittelK.ToString("0", de) ± @Model.SigmaK.ToString("0.0", de) K</dd></div>
-        </dl>
+        <p class="vorschlag-kern">
+            Temperatursprünge je Tag <span class="mono">@Model.SpruengeIst.ToString("N0", de) K</span> →
+            <strong class="mono">@Model.SpruengeVorschlag.ToString("N0", de) K</strong>@if (ersparnis > 0.5) {<span class="vorschlag-ersparnis">−@ersparnis.ToString("0", de) %</span>}
+        </p>
     </header>
 
     <div class="vorschlag-grafik">
         <svg viewBox="0 0 @Z(W) @Z(H)" role="img"
              aria-label="@($"Vorschlag {Model.Maschine}: " + string.Join(", ", Model.Schritte.Select(s => $"{s.Programm} {Uhr(s.StartStunde)}–{Uhr(s.EndeStunde)} bei {s.SiegelSoll:0} °C")))">
             @* ±σ-Band und Raster *@
-            <rect class="sigma" x="@Z(X(Model.Mu - Model.Sigma))" y="@Z(Oben)" width="@Z(X(Model.Mu + Model.Sigma) - X(Model.Mu - Model.Sigma))" height="@Z(Unten - Oben)" />
+            <rect class="sigma" x="@Z(X(Math.Max(tStart, fit.Mu - fit.Sigma)))" y="@Z(Oben)" width="@Z(X(Math.Min(tEnde, fit.Mu + fit.Sigma)) - X(Math.Max(tStart, fit.Mu - fit.Sigma)))" height="@Z(Unten - Oben)" />
             @for (var grad = yMin; grad <= yMax; grad += 10)
             {
                 <g>
@@ -62,14 +61,14 @@
                 <g class="block @(s.Gemessen ? "gemessen" : "angenommen")">
                     <rect x="@Z(x1 + 1)" y="@Z(Y(s.SiegelSoll))" width="@Z(Math.Max(2, x2 - x1 - 2))" height="@Z(Unten - Y(s.SiegelSoll))" />
                     <text class="block-temp" x="@Z((x1 + x2) / 2)" y="@Z(Y(s.SiegelSoll) - 6)" text-anchor="middle">@s.SiegelSoll.ToString("0", de)</text>
-                    <title>@s.Programm · @Uhr(s.StartStunde)–@Uhr(s.EndeStunde) · Siegel @s.SiegelSoll.ToString("0", de) °C @(s.Gemessen ? "(gemessen)" : "(angenommen)")</title>
+                    <title>@s.Programm · @Uhr(s.StartStunde)–@Uhr(s.EndeStunde) (@s.DauerStunden.ToString("0.0", de) h) · Siegel @s.SiegelSoll.ToString("0", de) °C@(s.FormSoll is double fs ? $" · Form {fs.ToString("0", de)} °C" : "") · @(s.Gemessen ? "gemessen" : "angenommen")</title>
                 </g>
             }
 
-            @* Normalverteilung und Mittelwert *@
+            @* Angepasste Gauß-Kurve und Scheitel μ *@
             <polyline class="glocke" points="@kurve" />
-            <line class="mu" x1="@Z(X(Model.Mu))" y1="@Z(Oben - 8)" x2="@Z(X(Model.Mu))" y2="@Z(Unten)" />
-            <text class="mu-text" x="@Z(X(Model.Mu) + 5)" y="@Z(Oben - 2)">μ @Uhr(Model.Mu)</text>
+            <line class="mu" x1="@Z(X(fit.Mu))" y1="@Z(Oben - 8)" x2="@Z(X(fit.Mu))" y2="@Z(Unten)" />
+            <text class="mu-text" x="@Z(X(fit.Mu) + 5)" y="@Z(Oben - 2)">μ @Uhr(fit.Mu)</text>
 
             @* Zeitachse und Programmnamen *@
             <line class="grund" x1="@Z(L)" y1="@Z(Unten)" x2="@Z(W - R)" y2="@Z(Unten)" />
@@ -94,29 +93,19 @@
         </svg>
     </div>
 
-    <div class="tabelle-karte mt-2">
-        <div class="table-responsive">
-            <table class="table">
-                <thead>
-                    <tr><th>Nr.</th><th>Programm</th><th>Von</th><th>Bis</th><th>Dauer</th><th>Siegel Soll</th><th>Form Soll</th><th>Quelle</th></tr>
-                </thead>
-                <tbody>
-                    @for (int i = 0; i < Model.Schritte.Count; i++)
-                    {
-                        var s = Model.Schritte[i];
-                        <tr>
-                            <td class="mono">@(i + 1)</td>
-                            <td class="fw-semibold">@s.Programm</td>
-                            <td class="mono">@Uhr(s.StartStunde)</td>
-                            <td class="mono">@Uhr(s.EndeStunde)</td>
-                            <td class="mono">@s.DauerStunden.ToString("0.0", de) h</td>
-                            <td class="mono">@s.SiegelSoll.ToString("0", de) °C</td>
-                            <td class="mono">@(s.FormSoll is double f ? f.ToString("0", de) + " °C" : "–")</td>
-                            <td class="@(s.Gemessen ? "" : "geschaetzt")">@(s.Gemessen ? "gemessen" : "angenommen")</td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        </div>
-    </div>
+    <p class="vorschlag-fuss">
+        Kurve: Gauß-Anpassung nach kleinsten Quadraten · Scheitel @Uhr(fit.Mu), Breite σ = @fit.Sigma.ToString("0.0", de) h ·
+        <span title="Bestimmtheitsmaß: Anteil der Temperaturänderungen, den die Glocke erklärt (1 = perfekt)">R² = @fit.R2.ToString("0.00", de)</span>
+        @if (Model.HatAnnahmen) {<span> · gestrichelt = Solltemperatur angenommen</span>}
+    </p>
+
+    <details class="vorschlag-details">
+        <summary>Reihenfolge als Liste</summary>
+        <ol>
+            @foreach (var s in Model.Schritte)
+            {
+                <li><span class="mono">@Uhr(s.StartStunde)–@Uhr(s.EndeStunde)</span> <strong>@s.Programm</strong> <span class="mono">@s.SiegelSoll.ToString("0", de) °C</span></li>
+            }
+        </ol>
+    </details>
 </article>
