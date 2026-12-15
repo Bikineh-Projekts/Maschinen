@@ -1263,3 +1263,6 @@ main table td.mono { white-space: nowrap; }
     color: var(--tabellenkopf-text);
     border: 0;
 }
+
+/* Monatsauswahl (Energie): voller Monatsname sichtbar */
+.datum-gruppe .form-select.monat-wahl { min-width: 9.5rem; font-family: var(--md-schrift); }
