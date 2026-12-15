@@ -5,7 +5,8 @@
     ViewData["Title"] = "Produktion";
     var de = System.Globalization.CultureInfo.GetCultureInfo("de-DE");
 
-    string Zahl(double? wert, string format = "N1") => wert is double w ? w.ToString(format, de) : "–";
+    // Werte nahe 0 ohne Vorzeichen anzeigen (kein "-0,0")
+    string Zahl(double? wert, string format = "N1") => wert is double w ? (Math.Abs(w) < 0.05 ? 0.0 : w).ToString(format, de) : "–";
     string Kj(double? wert) => wert is double w ? w.ToString("N0", de) + " kJ" : "–";
     string Dauer(double stunden)
     {
