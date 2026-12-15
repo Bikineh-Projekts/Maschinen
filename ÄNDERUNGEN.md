@@ -28,6 +28,9 @@ Ziel: ein eigenständiges, ruhiges Erscheinungsbild nach Leitwarten-Prinzip (ang
 - **Produktion und Energie mit Monatsfilter:** Maschine, Programm (separat, nur Programme der gewählten Maschine),
   Monat + Jahr und Zeitraum 1 / 3 / 6 / 12 Monate (bis einschließlich des gewählten Monats). Gemeinsames Partial `_MonatsFilter.cshtml`.
 - Produktion: Spalten MSE Form, MSE Siegel, RMSE und Abweichung Form/Siegel aus den Tabellen entfernt (Temperatur wird kaum erfasst).
+- **Produktion: Vorschlag Programmreihenfolge** je Maschine – Programme nach Siegel-Solltemperatur als Glockenkurve
+  (kühl → heiß → kühl), Normalverteilung μ ± σ, Plan mit Uhrzeiten und Vergleich der Temperatursprünge Ist/Vorschlag.
+  Solltemperaturen: gemessen aus Temperaturdaten, sonst Annahmen in `Helper/ProgrammTemperaturen.cs` (bitte ersetzen).
 - Leistungstabelle ohne „Tagesz.“ und „Anteil Takte“.
 - Tabellenkopf in Stahlblau mit weißer Schrift, aktiver Reiter in derselben Farbe.
 - Tabellen: ruhige Zebra-Streifen, Werte zentriert unter der Spaltenüberschrift, keine Balken in Tabellen.

@@ -201,6 +201,26 @@ else
         </div>
     </div>
 
+    @if (Model.Vorschlaege.Count > 0)
+    {
+        <section class="vorschlaege mb-4" aria-labelledby="vorschlag-titel">
+            <h2 class="abschnitt" id="vorschlag-titel">Vorschlag: Reihenfolge der Programme</h2>
+            <p class="seiten-einleitung">
+                Programme nach Solltemperatur des Siegelwerkzeugs geordnet wie eine Glockenkurve: der Tag beginnt mit dem kühlsten Programm,
+                die heißesten laufen in der Mitte, zum Schichtende wird es wieder kühler. So heizt und kühlt das Werkzeug seltener um.
+                Blocklänge = Ø Laufzeit je Produktionstag im gewählten Zeitraum.
+                @if (Model.Vorschlaege.Any(v => v.HatAnnahmen))
+                {
+                    <span class="geschaetzt">Gestrichelte Blöcke: Solltemperatur angenommen, nicht gemessen.</span>
+                }
+            </p>
+            @foreach (var v in Model.Vorschlaege)
+            {
+                @await Html.PartialAsync("_Vorschlag", v)
+            }
+        </section>
+    }
+
     <section class="rechenweg">
         <h2 class="abschnitt">So lesen</h2>
         <div class="rechenweg-inhalt">

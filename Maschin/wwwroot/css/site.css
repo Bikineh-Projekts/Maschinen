@@ -1309,3 +1309,30 @@ main table td.mono { white-space: nowrap; }
 .messuhr.schlecht .messuhr-stufe { color: var(--uhr-schlecht); }
 .takte-zeile { display: flex; justify-content: center; gap: .5rem; margin: 0 0 .6rem; font-size: .85rem; color: var(--md-text-2); }
 .maschine.offline .messuhr .zone { opacity: .75; }
+
+/* ==========================================================================
+   Produktion: Vorschlag Programmreihenfolge (Glockenkurve)
+   ========================================================================== */
+.vorschlag { background: var(--md-flaeche); border: 1px solid var(--md-rand); border-radius: var(--md-radius); padding: .9rem 1.1rem 1rem; margin-bottom: 1rem; }
+.vorschlag-kopf { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .5rem 1.5rem; margin-bottom: .4rem; }
+.vorschlag-kopf h3 { margin: 0 !important; font-size: 1.05rem; }
+.vorschlag-zahlen { display: flex; flex-wrap: wrap; gap: .3rem 1.6rem; margin: 0; }
+.vorschlag-zahlen dt { font-family: var(--md-schrift-eng); font-weight: 500; font-size: .8rem; color: var(--md-text-3); }
+.vorschlag-zahlen dd { margin: 0; font-family: var(--md-schrift-mono); font-size: .95rem; }
+.vorschlag-zahlen dd strong { color: var(--uhr-gut); font-weight: 600; }
+.vorschlag-grafik svg { width: 100%; height: auto; display: block; }
+.vorschlag .sigma { fill: color-mix(in srgb, var(--viz-2) 10%, transparent); }
+.vorschlag .raster { stroke: var(--md-rand-leise); stroke-width: 1; }
+.vorschlag .grund { stroke: var(--md-linie-stark); stroke-width: 1; }
+.vorschlag .achse { font-family: var(--md-schrift-mono); font-size: 11px; fill: var(--md-text-3); }
+.vorschlag .block rect { fill: color-mix(in srgb, var(--viz-1) 32%, var(--md-flaeche)); stroke: var(--viz-1); stroke-width: 1.2; }
+.vorschlag .block.angenommen rect { fill: color-mix(in srgb, var(--viz-1) 14%, var(--md-flaeche)); stroke-dasharray: 4 3; }
+.vorschlag .block-temp { font-family: var(--md-schrift-mono); font-size: 11.5px; font-weight: 500; fill: var(--md-text); }
+.vorschlag .block-name { font-family: var(--md-schrift-eng); font-size: 11.5px; font-weight: 600; fill: var(--md-text-2); }
+.vorschlag .glocke { fill: none; stroke: var(--viz-2); stroke-width: 2.5; stroke-linejoin: round; }
+.vorschlag .mu { stroke: var(--viz-2); stroke-width: 1; stroke-dasharray: 3 3; }
+.vorschlag .mu-text { font-family: var(--md-schrift-mono); font-size: 11px; fill: var(--viz-2); }
+@media (max-width: 649.98px) {
+    .vorschlag-grafik { overflow-x: auto; }
+    .vorschlag-grafik svg { min-width: 640px; }
+}

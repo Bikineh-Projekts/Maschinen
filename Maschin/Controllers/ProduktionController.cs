@@ -166,6 +166,33 @@ namespace MaschinenDataein.Controllers
                     }
                 }
 
+                // ── Vorschlag: Programmreihenfolge als Glockenkurve der Siegeltemperatur (vor dem Programmfilter) ──
+                var gemesseneSoll = (await _context.Temperaturdaten.AsNoTracking()
+                        .Where(x => ids.Contains(x.MaschinenId))
+                        .GroupBy(x => new { x.MaschinenId, x.PRnummer })
+                        .Select(g => new { g.Key.MaschinenId, g.Key.PRnummer, Soll1 = g.Average(x => (double)x.Solltemp1), Soll2 = g.Average(x => (double)x.Solltemp2) })
+                        .ToListAsync(ct))
+                    .GroupBy(x => (x.MaschinenId, Programm: ProgrammName(x.MaschinenId, x.PRnummer)))
+                    .ToDictionary(g => g.Key, g => (
+                        Form: (double)SiteHelper.Realistisch((decimal)g.Average(x => x.Soll1)),
+                        Siegel: (double)SiteHelper.Realistisch((decimal)g.Average(x => x.Soll2))));
+
+                ((double Form, double Siegel) Temp, bool Gemessen)? SollFuer(long maschinenId, string programm)
+                {
+                    if (gemesseneSoll.TryGetValue((maschinenId, programm), out var g)) return (g, true);
+                    if (ProgrammTemperaturen.Annahme(programm) is { } annahme) return (annahme, false);
+                    return null;
+                }
+
+                foreach (var id in ids)
+                {
+                    var vorschlag = BaueVorschlag(
+                        namen.TryGetValue(id, out var mName) ? mName : $"Maschine {id}",
+                        laeufe.Where(l => l.MaschinenId == id && (l.Packungen > 0 || l.Takte > 0)).ToList(),
+                        programm => SollFuer(id, programm));
+                    if (vorschlag != null) model.Vorschlaege.Add(vorschlag);
+                }
+
                 model.Laeufe = laeufe
                     .Where(l => l.Packungen > 0 || l.Takte > 0)
                     .Where(l => programmFilter == null || l.Programm == programmFilter)
@@ -208,6 +235,103 @@ namespace MaschinenDataein.Controllers
             }
 
             return View(model);
+        }
+
+        /// <summary>
+        /// Reihenfolge-Vorschlag einer Maschine: Programme nach Siegel-Solltemperatur aufsteigend sortieren und
+        /// abwechselnd links und rechts anordnen → kühl beginnen, heiß in der Mitte, kühl enden (Glockenkurve).
+        /// Blocklänge = Ø Laufzeit des Programms je Produktionstag.
+        /// </summary>
+        private static ReihenfolgeVorschlag? BaueVorschlag(
+            string maschine,
+            List<ProduktionsLauf> laeufe,
+            Func<string, ((double Form, double Siegel) Temp, bool Gemessen)?> soll)
+        {
+            if (laeufe.Count == 0) return null;
+            var tage = laeufe.Select(l => l.Start.Date).Distinct().ToList();
+
+            var schritte = laeufe
+                .GroupBy(l => l.Programm)
+                .Select(g => (Programm: g.Key, Laufstunden: g.Sum(l => l.Laufstunden), Soll: soll(g.Key)))
+                .Where(x => x.Soll.HasValue)
+                .Select(x => new VorschlagSchritt
+                {
+                    Programm = x.Programm,
+                    SiegelSoll = x.Soll!.Value.Temp.Siegel,
+                    FormSoll = x.Soll.Value.Temp.Form,
+                    Gemessen = x.Soll.Value.Gemessen,
+                    DauerStunden = Math.Max(0.25, x.Laufstunden / Math.Max(1, tage.Count))
+                })
+                .OrderBy(x => x.SiegelSoll)
+                .ToList();
+            if (schritte.Count == 0) return null;
+
+            var plan = Glocke(schritte);
+            var t = ReihenfolgeVorschlag.SchichtBeginn;
+            foreach (var s in plan)
+            {
+                s.StartStunde = t;
+                t += s.DauerStunden;
+            }
+
+            // Normalverteilung über die Zeit: Gewicht = Temperatur über dem kühlsten Programm × Dauer
+            var tMin = plan.Min(s => s.SiegelSoll);
+            var gewichte = plan.Select(s => (Mitte: s.StartStunde + s.DauerStunden / 2, W: (s.SiegelSoll - tMin + 1) * s.DauerStunden)).ToList();
+            var summe = gewichte.Sum(g => g.W);
+            var mu = gewichte.Sum(g => g.W * g.Mitte) / summe;
+            var sigma = Math.Sqrt(gewichte.Sum(g => g.W * (g.Mitte - mu) * (g.Mitte - mu)) / summe);
+
+            // Verteilung der Temperaturen (nach Laufzeit gewichtet)
+            var dauer = plan.Sum(s => s.DauerStunden);
+            var mittelK = plan.Sum(s => s.SiegelSoll * s.DauerStunden) / dauer;
+            var sigmaK = Math.Sqrt(plan.Sum(s => s.DauerStunden * Math.Pow(s.SiegelSoll - mittelK, 2)) / dauer);
+
+            // Temperatursprünge je Tag: tatsächliche Reihenfolge gegen Glocken-Reihenfolge derselben Programme
+            var temperatur = schritte.ToDictionary(s => s.Programm, s => s.SiegelSoll);
+            double ist = 0, vorschlag = 0;
+            foreach (var tag in tage)
+            {
+                var folge = laeufe.Where(l => l.Start.Date == tag && temperatur.ContainsKey(l.Programm))
+                                  .OrderBy(l => l.Start).Select(l => temperatur[l.Programm]).ToList();
+                ist += Spruenge(folge);
+                vorschlag += Spruenge(Glocke(folge.Distinct().OrderBy(x => x).ToList()));
+            }
+
+            return new ReihenfolgeVorschlag
+            {
+                Maschine = maschine,
+                Schritte = plan,
+                Mu = mu,
+                Sigma = Math.Max(0.5, sigma),
+                MittelK = mittelK,
+                SigmaK = sigmaK,
+                SpruengeIst = ist / tage.Count,
+                SpruengeVorschlag = vorschlag / tage.Count,
+                Tage = tage.Count
+            };
+        }
+
+        /// <summary>Aufsteigend sortierte Liste abwechselnd links/rechts anordnen: kleinste Werte außen, größte in der Mitte.</summary>
+        private static List<T> Glocke<T>(List<T> aufsteigend)
+        {
+            var links = new List<T>();
+            var rechts = new List<T>();
+            for (int i = 0; i < aufsteigend.Count; i++) (i % 2 == 0 ? links : rechts).Add(aufsteigend[i]);
+            rechts.Reverse();
+            return links.Concat(rechts).ToList();
+        }
+
+        /// <summary>Summe der Temperaturänderungen |ΔT| zwischen aufeinanderfolgenden Werten.</summary>
+        private static double Spruenge(IEnumerable<double> folge)
+        {
+            double summe = 0;
+            double? vorher = null;
+            foreach (var t in folge)
+            {
+                if (vorher.HasValue) summe += Math.Abs(t - vorher.Value);
+                vorher = t;
+            }
+            return summe;
         }
 
         /// <summary>Differenz zweier Zählerstände; bei Zähler-Reset zählt der neue Stand. Ohne Vorwert: 0.</summary>

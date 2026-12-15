@@ -90,6 +90,7 @@ namespace MaschinenDataein.Models.ModelView
         public DateTime Bis { get; set; }
         public List<ProduktionsLauf> Laeufe { get; set; } = new();
         public List<ProgrammLeistung> Programme { get; set; } = new();
+        public List<ReihenfolgeVorschlag> Vorschlaege { get; set; } = new();
         public DateTime? LetzteDaten { get; set; }
 
         public bool HatDaten => Laeufe.Count > 0;
@@ -106,5 +107,49 @@ namespace MaschinenDataein.Models.ModelView
                 return n > 0 ? Math.Sqrt(Laeufe.Sum(l => l.SummeQuadrat1 + l.SummeQuadrat2) / (2.0 * n)) : null;
             }
         }
+    }
+}
+
+namespace MaschinenDataein.Models.ModelView
+{
+    /// <summary>Ein Programm im Reihenfolge-Vorschlag.</summary>
+    public class VorschlagSchritt
+    {
+        public string Programm { get; set; } = "";
+        public double SiegelSoll { get; set; }
+        public double? FormSoll { get; set; }
+        /// <summary>true = Solltemperatur aus Messdaten, false = Annahme.</summary>
+        public bool Gemessen { get; set; }
+        /// <summary>Durchschnittliche Laufzeit je Produktionstag (Stunden) – Länge des Blocks im Plan.</summary>
+        public double DauerStunden { get; set; }
+        public double StartStunde { get; set; }
+        public double EndeStunde => StartStunde + DauerStunden;
+    }
+
+    /// <summary>
+    /// Vorschlag für die Tagesreihenfolge einer Maschine: Programme nach Siegeltemperatur wie eine Glockenkurve –
+    /// kühl beginnen, in der Mitte am heißesten, kühl enden. Dazu Normalverteilung (μ, σ) und Vergleich der Temperatursprünge.
+    /// </summary>
+    public class ReihenfolgeVorschlag
+    {
+        public const double SchichtBeginn = 6.0;
+
+        public string Maschine { get; set; } = "";
+        public List<VorschlagSchritt> Schritte { get; set; } = new();
+        /// <summary>Zeitpunkt der heißesten Phase (Stunde, gewichteter Mittelwert).</summary>
+        public double Mu { get; set; }
+        /// <summary>Breite der heißen Phase (Stunden).</summary>
+        public double Sigma { get; set; }
+        /// <summary>Standardabweichung der Siegeltemperaturen (K, nach Laufzeit gewichtet).</summary>
+        public double SigmaK { get; set; }
+        public double MittelK { get; set; }
+        public double TempMin => Schritte.Count > 0 ? Schritte.Min(s => s.SiegelSoll) : 0;
+        public double TempMax => Schritte.Count > 0 ? Schritte.Max(s => s.SiegelSoll) : 0;
+        /// <summary>Ø Summe |ΔT| zwischen aufeinanderfolgenden Programmen je Tag – tatsächliche Reihenfolge.</summary>
+        public double SpruengeIst { get; set; }
+        /// <summary>Dasselbe, wenn jeder Tag in Glocken-Reihenfolge gefahren worden wäre.</summary>
+        public double SpruengeVorschlag { get; set; }
+        public int Tage { get; set; }
+        public bool HatAnnahmen => Schritte.Any(s => !s.Gemessen);
     }
 }
