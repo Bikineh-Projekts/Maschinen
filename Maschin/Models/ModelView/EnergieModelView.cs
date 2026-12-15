@@ -45,10 +45,14 @@ namespace MaschinenDataein.Models.ModelView
             => FolienbreiteM * laengeM * dicke * dichte * waerme * Math.Max(0, temperatur - Umgebung);
     }
 
-    /// <summary>Eine Zeile der Energieauswertung: ein Tag, eine Maschine, ein Programm.</summary>
+    /// <summary>Eine Zeile der Energieauswertung: ein Monat, eine Maschine, ein Programm.</summary>
     public class EnergieZeile
     {
+        /// <summary>Erster Tag des Monats.</summary>
         public DateTime Tag { get; set; }
+        /// <summary>Tage, an denen das Programm getaktet hat.</summary>
+        public HashSet<DateTime> Tage { get; } = new();
+        public int ProduktionsTage => Tage.Count;
         public long MaschinenId { get; set; }
         public string Maschine { get; set; } = "";
         public int PRnummer { get; set; }

@@ -15,7 +15,10 @@
     string Name(string programm, string maschine) => mehrereMaschinen ? $"{programm} · {maschine}" : programm;
 
     // Kennzahlen und Diagramme für das gemeinsame Analyse-Partial
-    var analyse = new AnalyseModel { Zeitraum = $"{Model.Von:dd.MM.yyyy} – {Model.Bis:dd.MM.yyyy}" };
+    string MonatText(DateTime d) => d.ToString("MMMM yyyy", de);
+    var analyse = new AnalyseModel { Zeitraum = Model.Von.Month == Model.Bis.Month && Model.Von.Year == Model.Bis.Year ? MonatText(Model.Von) : $"{MonatText(Model.Von)} – {MonatText(Model.Bis)}" };
+    var filter = ViewBag.FilterView as FilterModelView;
+    var jahre = Enumerable.Range(DateTime.Now.Year - 3, 5).ToList();
     if (Model.HatDaten)
     {
         analyse.Kennzahlen.Add(new Kennzahl { Titel = "Heizenergie gesamt", Wert = Kj(Model.HeizenergieKj) + " kJ", Hinweis = "≈ " + Zahl(Model.HeizenergieKj / 3600) + " kWh (Weg A)" });
@@ -23,17 +26,17 @@
         analyse.Kennzahlen.Add(new Kennzahl { Titel = "Heizenergie je Packung", Wert = Model.KjJePackung is double p ? Zahl(p) + " kJ" : "–", Hinweis = Model.Packungen.ToString("N0", de) + " Packungen" });
         analyse.Kennzahlen.Add(new Kennzahl { Titel = "Ø Temperaturabweichung", Wert = Model.HatGemesseneTemperatur ? Zahl(Model.MittelAbsAbweichung) + " K" : "–", Hinweis = Model.HatGemesseneTemperatur ? Zahl(Model.AnteilInToleranz, "N0") + " % der Messwerte in ±" + EnergieAnnahmen.ToleranzK.ToString("0", de) + " K" : "keine Messung im Zeitraum" });
 
-        // Heizenergie je Tag, eine Säule je Programm
+        // Heizenergie je Monat, eine Säule je Programm
         var tage = Model.Zeilen.Select(z => z.Tag).Distinct().OrderBy(t => t).ToList();
         var programme = Model.Programme;
         analyse.Diagramme.Add(new Diagramm
         {
-            Titel = "Heizenergie je Tag",
+            Titel = "Heizenergie je Monat",
             Hinweis = "kJ, je Programm",
             Art = DiagrammArt.Saeulen,
             Einheit = "kJ",
             Breit = true,
-            Beschriftungen = tage.Select(t => t.ToString("dd.MM.", de)).ToList(),
+            Beschriftungen = tage.Select(t => t.ToString("MMM yyyy", de)).ToList(),
             Reihen = programme.Select((p, i) => new Reihe
             {
                 Name = Name(p.Programm, p.Maschine),
@@ -75,7 +78,61 @@
 
 <h1>Energie</h1>
 
-@await Html.PartialAsync("_PartialFilter")
+@if (filter != null)
+{
+    @* Monatsfilter: Von-Monat bis Bis-Monat (ganze Monate) *@
+    <form asp-action="Filter" asp-controller="Energie" method="post" class="filter-karte">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="ActionForm" value="Index" />
+        <input type="hidden" name="ControllerName" value="Energie" />
+        <input type="hidden" id="DatumVon" name="DatumVon" value="@filter.DatumVon.ToString("yyyy-MM-dd")" />
+        <input type="hidden" id="DatumBis" name="DatumBis" value="@filter.DatumBis.ToString("yyyy-MM-dd")" />
+
+        <div class="filter-feld breit">
+            <label for="MaschinenId">Maschine</label>
+            @Html.DropDownList("MaschinenId",
+                (IEnumerable<SelectListItem>)(ViewBag.Maschinen ?? new List<SelectListItem>()),
+                new { @class = "form-select", id = "MaschinenId" })
+        </div>
+
+        @foreach (var (art, titel, datum) in new[] { ("von", "Von Monat", filter.DatumVon), ("bis", "Bis Monat", filter.DatumBis) })
+        {
+            <div class="filter-feld datum">
+                <label for="@(art)Monat">@titel</label>
+                <div class="datum-gruppe">
+                    <select id="@(art)Monat" class="form-select monat-wahl" aria-label="@titel – Monat" onchange="monatSetzen()">
+                        @for (int m = 1; m <= 12; m++)
+                        {
+                            <option value="@m" selected="@(m == datum.Month)">@(new DateTime(2000, m, 1).ToString("MMMM", de))</option>
+                        }
+                    </select>
+                    <select id="@(art)Jahr" class="form-select" aria-label="@titel – Jahr" onchange="monatSetzen()">
+                        @foreach (var j in jahre)
+                        {
+                            <option value="@j" selected="@(j == datum.Year)">@j</option>
+                        }
+                    </select>
+                </div>
+            </div>
+        }
+
+        <div class="filter-knoepfe">
+            <button type="submit" class="btn btn-primary">Anzeigen</button>
+        </div>
+    </form>
+    <script>
+        // Von = 1. des Monats, Bis = letzter Tag des Monats
+        function monatSetzen() {
+            function zwei(n) { return String(n).padStart(2, '0'); }
+            var vm = +document.getElementById('vonMonat').value, vj = +document.getElementById('vonJahr').value;
+            var bm = +document.getElementById('bisMonat').value, bj = +document.getElementById('bisJahr').value;
+            if (bj * 12 + bm < vj * 12 + vm) { bm = vm; bj = vj; document.getElementById('bisMonat').value = bm; document.getElementById('bisJahr').value = bj; }
+            var letzter = new Date(bj, bm, 0).getDate();
+            document.getElementById('DatumVon').value = vj + '-' + zwei(vm) + '-01';
+            document.getElementById('DatumBis').value = bj + '-' + zwei(bm) + '-' + zwei(letzter);
+        }
+    </script>
+}
 
 @if (ViewBag.Fehler is string fehler)
 {
@@ -93,11 +150,11 @@
 else
 {
     <p class="seiten-einleitung">
-        Geschätzter Energiebedarf der Heizungen von Form- und Siegelwerkzeug je Tag und Programm, dazu die Temperaturen und ihre Abweichung vom Sollwert.
+        Geschätzter Energiebedarf der Heizungen von Form- und Siegelwerkzeug je Monat und Programm, dazu die Temperaturen und ihre Abweichung vom Sollwert.
         Es gibt keine Strommessung – die Werte sind eine Abschätzung (siehe <a href="#rechenweg">Rechenweg</a>).
         @if (Model.HatGeschaetzteTemperatur)
         {
-            <br /><span class="geschaetzt">≈ = an diesem Tag keine Temperatur gemessen, gerechnet mit dem Mittelwert der Maschine.</span>
+            <br /><span class="geschaetzt">≈ = in diesem Monat keine Temperatur gemessen, gerechnet mit dem Mittelwert der Maschine.</span>
         }
     </p>
 
@@ -142,8 +199,8 @@ else
                             }
                             else
                             {
-                                <td class="mono geschaetzt" title="Nicht gemessen – Mittelwert der Maschine">@(p.ErsatzIst1 is double e1 ? "≈ " + Grad(e1) : "–")</td>
-                                <td class="mono geschaetzt" title="Nicht gemessen – Mittelwert der Maschine">@(p.ErsatzIst2 is double e2 ? "≈ " + Grad(e2) : "–")</td>
+                                <td class="mono geschaetzt" title="Im Monat nicht gemessen – Mittelwert der Maschine">@(p.ErsatzIst1 is double e1 ? "≈ " + Grad(e1) : "–")</td>
+                                <td class="mono geschaetzt" title="Im Monat nicht gemessen – Mittelwert der Maschine">@(p.ErsatzIst2 is double e2 ? "≈ " + Grad(e2) : "–")</td>
                                 <td>–</td><td>–</td><td>–</td>
                             }
                         </tr>
@@ -153,15 +210,16 @@ else
         </div>
     </div>
 
-    <h2 class="abschnitt">Je Tag und Programm</h2>
+    <h2 class="abschnitt">Je Monat und Programm</h2>
     <div class="tabelle-karte mb-4">
         <div class="table-responsive">
             <table class="table">
                 <thead>
                     <tr>
-                        <th>Tag</th>
+                        <th>Monat</th>
                         <th>Maschine</th>
                         <th>Programm</th>
+                        <th>Produktionstage</th>
                         <th>Laufzeit</th>
                         <th>Takte</th>
                         <th>Packungen</th>
@@ -177,9 +235,10 @@ else
                     @foreach (var z in Model.Zeilen)
                     {
                         <tr>
-                            <td class="mono">@z.Tag.ToString("dd.MM.yyyy", de)</td>
+                            <td>@MonatText(z.Tag)</td>
                             <td>@z.Maschine</td>
                             <td>@z.Programm</td>
+                            <td class="mono">@z.ProduktionsTage</td>
                             <td class="mono">@(z.BetriebsSekunden > 0 ? Zahl(z.Betriebsstunden) + " h" : "–")</td>
                             <td class="mono">@z.Takte.ToString("N0", de)</td>
                             <td class="mono">@z.Packungen.ToString("N0", de)</td>
@@ -191,8 +250,8 @@ else
                             }
                             else
                             {
-                                <td class="mono geschaetzt" title="Nicht gemessen – Mittelwert der Maschine">@(z.ErsatzIst1 is double e1 ? "≈ " + Grad(e1) : "–")</td>
-                                <td class="mono geschaetzt" title="Nicht gemessen – Mittelwert der Maschine">@(z.ErsatzIst2 is double e2 ? "≈ " + Grad(e2) : "–")</td>
+                                <td class="mono geschaetzt" title="Im Monat nicht gemessen – Mittelwert der Maschine">@(z.ErsatzIst1 is double e1 ? "≈ " + Grad(e1) : "–")</td>
+                                <td class="mono geschaetzt" title="Im Monat nicht gemessen – Mittelwert der Maschine">@(z.ErsatzIst2 is double e2 ? "≈ " + Grad(e2) : "–")</td>
                                 <td>–</td>
                             }
                             @if (z.EnergieBerechenbar && z.BetriebsSekunden > 0)

@@ -16,6 +16,12 @@ Ziel: ein eigenständiges, ruhiges Erscheinungsbild nach Leitwarten-Prinzip (ang
 - **Neue Seite „Energie“** (`/Energie`): geschätzte Heizenergie (kJ) je Tag, Maschine und Programm, Wärme in der Folie,
   kJ je Packung, Ø Soll/Ist-Temperaturen und Abweichungen. Keine Strommessung vorhanden – Annahmen (Heizleistung,
   Folie) stehen in `Models/ModelView/EnergieModelView.cs` (`EnergieAnnahmen`) und auf der Seite unter „Rechenweg“.
+- **Temperatur-Zuordnung korrigiert:** Die DB-Spalten `Isstemp1`/`Isstemp2` sind vertauscht befüllt. Spalte `Isstemp2` gehört zu
+  `Solltemp1` (Formwerkzeug), `Isstemp1` zu `Solltemp2` (Siegelwerkzeug) – belegt durch Soll/Ist beider Maschinen
+  (115/114,3 °C, 140/139,9 °C, 90/100 °C, 180/179,9 °C). Korrigiert zentral in `Models/Data/TemperaturDaten.cs` (Spaltenzuordnung);
+  die Datenbank bleibt unverändert.
+- Energie-Seite monatlich: Filter „Von Monat – Bis Monat“, eine Zeile je Monat, Maschine und Programm, mit Produktionstagen.
+- Tabellenkopf in Stahlblau mit weißer Schrift, aktiver Reiter in derselben Farbe.
 - Tabellen: ruhige Zebra-Streifen, Werte zentriert unter der Spaltenüberschrift, keine Balken in Tabellen.
 
 # Änderungen – Optimierung DbContext & Datenzugriff

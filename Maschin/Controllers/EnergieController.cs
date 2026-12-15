@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 namespace MaschinenDataein.Controllers
 {
     /// <summary>
-    /// Energieauswertung je Tag, Maschine und Programm.
+    /// Energieauswertung je Monat, Maschine und Programm.
     /// Weg A (Heizung): Heizleistung aus der Werkzeugtemperatur × Laufzeit.
     /// Weg B (Folie):   Wärme, die die Folie je Takt aufnimmt (m · c · ΔT) × Takte.
     /// Alle Annahmen stehen in <see cref="EnergieAnnahmen"/>.
@@ -26,7 +26,19 @@ namespace MaschinenDataein.Controllers
         public async Task<IActionResult> Index(CancellationToken ct)
         {
             _actionName = "Index";
-            var filter = GetFilterModelViewCookie();
+            var gespeichert = SessionHelper.GetCustomObjectFromSession<FilterModelView>(HttpContext.Session, $"{_searchString}{_controllerName}{_actionName}");
+            var filter = gespeichert ?? new FilterModelView(_actionName, _controllerName);
+
+            // Auswertung ist monatlich: Zeitraum immer auf ganze Monate erweitern.
+            // Ohne gespeicherten Filter: der Monat mit den neuesten Daten.
+            if (gespeichert is null)
+            {
+                var neueste = await _context.Leistungsdaten.AsNoTracking().MaxAsync(x => (DateTime?)x.Timestamp, ct);
+                if (neueste.HasValue) filter.DatumVon = filter.DatumBis = neueste.Value;
+            }
+            filter.DatumVon = new DateTime(filter.DatumVon.Year, filter.DatumVon.Month, 1);
+            filter.DatumBis = new DateTime(filter.DatumBis.Year, filter.DatumBis.Month, 1).AddMonths(1).AddDays(-1);
+            if (filter.DatumBis < filter.DatumVon) filter.DatumBis = filter.DatumVon.AddMonths(1).AddDays(-1);
             SetViewBagFilter(filter);
 
             var model = new EnergieModelView { Von = filter.DatumVon.Date, Bis = filter.DatumBis.Date };
@@ -38,7 +50,7 @@ namespace MaschinenDataein.Controllers
                 var namen = aktive.ToDictionary(m => m.Id, m => m.Bezeichnung);
                 var ids = filter.MaschinenId > 0 ? new List<long> { filter.MaschinenId } : aktiveIds;
 
-                // Programme mit gleichem Namen (verschiedene PR-Nummern) werden zusammengefasst
+                // Eine Zeile je Monat, Maschine und Programm; gleiche Programmnamen (verschiedene PR-Nummern) werden zusammengefasst
                 var zeilen = new Dictionary<(DateTime Tag, long Maschine, string Programm), EnergieZeile>();
                 string ProgrammName(long maschinenId, int prnummer)
                 {
@@ -48,12 +60,13 @@ namespace MaschinenDataein.Controllers
                 EnergieZeile Zeile(DateTime tag, long maschinenId, int prnummer)
                 {
                     var programm = ProgrammName(maschinenId, prnummer);
-                    var schluessel = (tag.Date, maschinenId, programm);
+                    var monat = new DateTime(tag.Year, tag.Month, 1);
+                    var schluessel = (monat, maschinenId, programm);
                     if (!zeilen.TryGetValue(schluessel, out var z))
                     {
                         z = new EnergieZeile
                         {
-                            Tag = tag.Date,
+                            Tag = monat,
                             MaschinenId = maschinenId,
                             Maschine = namen.TryGetValue(maschinenId, out var m) ? m : $"Maschine {maschinenId}",
                             PRnummer = prnummer,
@@ -135,6 +148,7 @@ namespace MaschinenDataein.Controllers
                         var z = Zeile(w.Timestamp, id, w.PRnummer);
                         var takte = Delta(vorTakte, w.Maschinentakte);
                         z.Takte += takte;
+                        if (takte > 0) z.Tage.Add(w.Timestamp.Date);
                         z.Packungen += Delta(vorPackungen, w.Packungszaeler);
 
                         if (vorZeit.HasValue && takte > 0)

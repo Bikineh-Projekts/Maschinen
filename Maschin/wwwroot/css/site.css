@@ -450,11 +450,42 @@ main .table-bordered > :not(caption) > * > * { border-color: var(--md-rand-leise
 /* Zebra-Streifen, ruhig: weiß und ein helles Blaugrau im Wechsel, Schrift bleibt überall dunkel.
    Nur ~8 % Helligkeitsunterschied – Zeilen bleiben gut unterscheidbar, beim Scrollen flimmert nichts.
    Gilt für alle Tabellen; im Dunkelmodus entsprechend zwei dunkle Stufen. */
-:root { --zeile-a: #ffffff; --zeile-b: #e9eef5; --zeile-hover: #dbe6f2; }
-:root[data-theme="dark"] { --zeile-a: #151d26; --zeile-b: #1d2834; --zeile-hover: #263a50; }
-@media (prefers-color-scheme: dark) {
-    :root:where(:not([data-theme="light"])) { --zeile-a: #151d26; --zeile-b: #1d2834; --zeile-hover: #263a50; }
+:root {
+    --zeile-a: #ffffff; --zeile-b: #e1e9f3; --zeile-hover: #d0deee;
+    --tabellenkopf: #2f4d6e; --tabellenkopf-text: #ffffff; --tabellenkopf-linie: #1f3a57;
 }
+:root[data-theme="dark"] {
+    --zeile-a: #151d26; --zeile-b: #202d3b; --zeile-hover: #2a4058;
+    --tabellenkopf: #2c4a6a; --tabellenkopf-text: #eef3f8; --tabellenkopf-linie: #3d6189;
+}
+@media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) {
+        --zeile-a: #151d26; --zeile-b: #202d3b; --zeile-hover: #2a4058;
+        --tabellenkopf: #2c4a6a; --tabellenkopf-text: #eef3f8; --tabellenkopf-linie: #3d6189;
+    }
+}
+
+/* Tabellenkopf: kräftiges Stahlblau mit weißer Schrift – in allen Tabellen und Reitern gleich */
+main table > thead > tr > th,
+main table > thead > tr > td,
+main .table thead.table-dark th,
+main .table thead.table-dark td {
+    --bs-table-bg: var(--tabellenkopf) !important;
+    --bs-table-color: var(--tabellenkopf-text) !important;
+    --bs-table-bg-type: var(--tabellenkopf) !important;
+    --bs-table-bg-state: transparent !important;
+    background: var(--tabellenkopf) !important;
+    color: var(--tabellenkopf-text) !important;
+    border-color: var(--tabellenkopf-linie) !important;
+    border-bottom: 2px solid var(--tabellenkopf-linie) !important;
+    font-family: var(--md-schrift-eng);
+    font-weight: 600;
+    font-size: .84rem;
+    letter-spacing: .01em;
+    padding-top: .6rem !important;
+    padding-bottom: .6rem !important;
+}
+main table > thead > tr > th a { color: var(--tabellenkopf-text) !important; }
 main table > tbody > tr:nth-child(odd) > * {
     --bs-table-bg-type: var(--zeile-a) !important;
     --bs-table-bg-state: transparent !important;
@@ -1211,4 +1242,24 @@ main table td.mono { white-space: nowrap; }
 @media (max-width: 991.98px) {
     .rechenweg-inhalt { grid-template-columns: 1fr; }
     .rechenweg-inhalt > div + div { border-left: 0; border-top: 1px solid var(--md-rand-leise); }
+}
+
+/* Reiter (Tabelle / Analyse): aktiver Reiter in der Farbe des Tabellenkopfs */
+.seiten-reiter, .nav-tabs { gap: .25rem; border-bottom: 2px solid var(--tabellenkopf); }
+.seiten-reiter .nav-link,
+.nav-tabs .nav-link {
+    padding: .45rem 1rem;
+    margin-bottom: 0;
+    border: 0;
+    border-radius: var(--md-radius) var(--md-radius) 0 0;
+    background: var(--md-flaeche-3);
+    color: var(--md-text-2);
+}
+.seiten-reiter .nav-link:hover,
+.nav-tabs .nav-link:hover { background: var(--zeile-hover); color: var(--md-text); }
+.seiten-reiter .nav-link.active,
+.nav-tabs .nav-link.active {
+    background: var(--tabellenkopf);
+    color: var(--tabellenkopf-text);
+    border: 0;
 }
