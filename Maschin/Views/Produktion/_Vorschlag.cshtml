@@ -12,9 +12,10 @@
     }
 
     // Zeichenfläche
-    const double W = 820, H = 270, L = 52, R = 16, Oben = 24, Unten = 200;
+    const double W = 820, H = 280, L = 52, R = 16, Oben = 24, Unten = 200;
     var tStart = ReihenfolgeVorschlag.SchichtBeginn;
-    var tEnde = Math.Max(tStart + 8, Math.Ceiling(Model.Schritte.Last().EndeStunde));
+    var tEnde = Math.Max(tStart + 4, Math.Ceiling(Model.Schritte.Last().EndeStunde) + 1);
+    var schritt = tEnde - tStart > 10 ? 2 : 1;   // Beschriftung der Zeitachse
     var yMin = Math.Floor((Model.TempMin - 10) / 10) * 10;
     var yMax = Math.Ceiling((Model.TempMax + 10) / 10) * 10;
     double X(double stunde) => L + (W - L - R) * (stunde - tStart) / (tEnde - tStart);
@@ -74,13 +75,20 @@
             <line class="grund" x1="@Z(L)" y1="@Z(Unten)" x2="@Z(W - R)" y2="@Z(Unten)" />
             @* <text> immer in <g>, sonst liest Razor es im Code-Block als eigenes Text-Tag *@
             <g>
-                @for (var h = tStart; h <= tEnde; h += 2)
+                @for (var h = tStart; h <= tEnde; h += schritt)
                 {
                     <g><text class="achse" x="@Z(X(h))" y="@Z(Unten + 16)" text-anchor="middle">@Uhr(h)</text></g>
                 }
-                @foreach (var s in Model.Schritte)
+                @* Namen abwechselnd in zwei Zeilen, damit kurze Blöcke sich nicht überdecken *@
+                @for (int i = 0; i < Model.Schritte.Count; i++)
                 {
-                    <g><text class="block-name" x="@Z((X(s.StartStunde) + X(s.EndeStunde)) / 2)" y="@Z(Unten + 36)" text-anchor="middle">@s.Programm</text></g>
+                    var s = Model.Schritte[i];
+                    var mitte = (X(s.StartStunde) + X(s.EndeStunde)) / 2;
+                    var zeile = Unten + (i % 2 == 0 ? 36 : 54);
+                    <g>
+                        <line class="raster" x1="@Z(mitte)" y1="@Z(Unten + 20)" x2="@Z(mitte)" y2="@Z(zeile - 11)" />
+                        <text class="block-name" x="@Z(mitte)" y="@Z(zeile)" text-anchor="middle">@s.Programm</text>
+                    </g>
                 }
             </g>
         </svg>
