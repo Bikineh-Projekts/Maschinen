@@ -447,7 +447,51 @@ main .table thead.table-dark td {
 }
 
 main .table-bordered > :not(caption) > * > * { border-color: var(--md-rand-leise); }
-main .table-hover > tbody > tr:hover > * { --bs-table-bg-state: var(--md-akzent-hell); }
+/* Zebra-Streifen mit starkem Kontrast: Zeile 1 weiß/schwarze Schrift, Zeile 2 schwarz/weiße Schrift, immer im Wechsel.
+   Gilt für alle Tabellen (auch Kartenansicht auf dem Handy) und in Hell- wie Dunkelmodus.
+   Die Farbvariablen werden je Zeile neu gesetzt, damit auch Meldungen, Zeiten und Links lesbar bleiben. */
+main table > tbody > tr:nth-child(odd) > * {
+    --bs-table-bg-type: #ffffff !important;
+    --bs-table-color-type: #111418 !important;
+    --bs-table-bg-state: transparent !important;
+    background-color: #ffffff !important;
+    color: #111418 !important;
+    --md-text: #111418;
+    --md-text-2: #3a4450;
+    --md-text-3: #55606b;
+    --md-akzent: #2b5578;
+    --status-kritisch-text: #a51d1d;
+    --status-warnung-text: #7a5400;
+    --status-ernst-text: #8f4513;
+    --status-gut-text: #3e5a3b;
+    --md-rand-leise: #d9dee4;
+}
+main table > tbody > tr:nth-child(even) > * {
+    --bs-table-bg-type: #15191e !important;
+    --bs-table-color-type: #ffffff !important;
+    --bs-table-bg-state: transparent !important;
+    background-color: #15191e !important;
+    color: #ffffff !important;
+    --md-text: #ffffff;
+    --md-text-2: #d5dbe2;
+    --md-text-3: #b9c2cc;
+    --md-akzent: #9fc3e3;
+    --status-kritisch-text: #ff9a95;
+    --status-warnung-text: #f5c85a;
+    --status-ernst-text: #f2a877;
+    --status-gut-text: #a6c3a0;
+    --md-rand-leise: #2c333b;
+}
+main table > tbody > tr > * a { color: var(--md-akzent); }
+main table > tbody > tr:nth-child(odd):hover > * { background-color: #e6ecf2 !important; }
+main table > tbody > tr:nth-child(even):hover > * { background-color: #2a323c !important; }
+
+/* Eingabefelder in Tabellen (Planung) bleiben immer weiß mit schwarzer Schrift */
+main table > tbody > tr > * .form-control,
+main table > tbody > tr > * .form-select {
+    background-color: #ffffff !important;
+    color: #111418 !important;
+}
 
 .tabelle-karte {
     background: var(--md-flaeche);
