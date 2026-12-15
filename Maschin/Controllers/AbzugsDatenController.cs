@@ -27,7 +27,7 @@ namespace MaschinenDataein.Controllers
             return View();
         }
 
-        public async Task<IActionResult> Data(int pageNumber, CancellationToken ct)
+        public IActionResult Data(int pageNumber)
         {
             _actionName = "Data";
             FilterModelView model = GetFilterModelViewCookie();
@@ -71,7 +71,6 @@ namespace MaschinenDataein.Controllers
 
             ViewData["PaginatedListItem"] = paginatedListItem;
             ViewData["IsShowId"] = true;
-            ViewBag.Analyse = await AnalyseHelper.AbzugAsync(_context, model, ct);
 
             return View("Index", modelView);
         }
