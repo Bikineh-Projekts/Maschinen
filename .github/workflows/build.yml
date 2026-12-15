@@ -7,6 +7,9 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -63,3 +66,11 @@ jobs:
         with:
           name: bildschirmfotos
           path: bilder/
+
+      # Nur auf Arbeitszweigen: Fotos zusätzlich als Zweig „ci-bildschirmfotos“ ablegen (zum Ansehen ohne Download)
+      - name: Bildschirmfotos als Zweig
+        if: always() && github.ref != 'refs/heads/main'
+        run: |
+          cd bilder && git init -q && git checkout -q -b ci-bildschirmfotos
+          git -c user.name=ci -c user.email=ci@localhost add -A && git -c user.name=ci -c user.email=ci@localhost commit -qm "Bildschirmfotos ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-bildschirmfotos

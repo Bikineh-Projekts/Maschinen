@@ -63,9 +63,9 @@
                                     {
                                         <tr>
                                             <td class="fw-semibold">@p.Programm</td>
-                                            <td class="mono"><span class="cpk @p.Form.Ampel.ToString().ToLowerInvariant()">@Zahl(p.Form.AnteilImZiel, "0") %</span></td>
+                                            <td class="mono"><span class="ampel @p.Form.Ampel.ToString().ToLowerInvariant()">@Zahl(p.Form.AnteilImZiel, "0") %</span></td>
                                             <td class="mono">@Zahl(p.Form.Mu) ± @Zahl(p.Form.Sigma) °C</td>
-                                            <td class="mono"><span class="cpk @p.Siegel.Ampel.ToString().ToLowerInvariant()">@Zahl(p.Siegel.AnteilImZiel, "0") %</span></td>
+                                            <td class="mono"><span class="ampel @p.Siegel.Ampel.ToString().ToLowerInvariant()">@Zahl(p.Siegel.AnteilImZiel, "0") %</span></td>
                                             <td class="mono">@Zahl(p.Siegel.Mu) ± @Zahl(p.Siegel.Sigma) °C</td>
                                         </tr>
                                     }

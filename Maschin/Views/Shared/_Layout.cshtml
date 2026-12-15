@@ -37,10 +37,6 @@
             if (h.length === 3) h = h.split('').map(function (c) { return c + c; }).join('');
             return 'rgb(' + parseInt(h.substr(0, 2), 16) + ', ' + parseInt(h.substr(2, 2), 16) + ', ' + parseInt(h.substr(4, 2), 16) + ')';
         }
-        // Serienfarben in fester Reihenfolge; ab der 9. Serie neutral ("weitere")
-        function mdSerie(i) {
-            return i < 8 ? mdFarbe('viz-' + (i + 1)) : mdFarbe('viz-weitere');
-        }
     </script>
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />

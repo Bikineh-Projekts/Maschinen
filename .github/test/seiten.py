@@ -60,7 +60,7 @@ with sync_playwright() as p:
             seite.goto(BASIS + "/Einstellungen")
             seite.fill("#passwort", "test")
             with seite.expect_navigation():
-                seite.click("text=Freischalten")
+                seite.locator("form[action*=Anmelden] button[type=submit]").click()
             seite.fill("input[name=bezeichnung]", "Maschine-03")
             seite.fill("input[name=ipAdresse]", "192.168.0.13")
             with seite.expect_navigation():
