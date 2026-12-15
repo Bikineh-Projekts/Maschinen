@@ -65,7 +65,7 @@ namespace MaschinenDataein.Helper
                 long eingefuegt = 0;
                 Status = $"läuft (vorher {anzahl} Zeilen, max Id {maxId})";
                 await using (var schreiber = await verbindung.BeginBinaryImportAsync(
-                    "COPY \"Temperaturdaten\" (\"Timestamp\", \"MaschinenId\", \"PRnummer\", \"Solltemp1\", \"Isstemp1\", \"Solltemp2\", \"Isstemp2\") FROM STDIN (FORMAT BINARY)", ct))
+                    "COPY \"Temperaturdaten\" (\"Id\", \"Timestamp\", \"MaschinenId\", \"PRnummer\", \"Solltemp1\", \"Isstemp1\", \"Solltemp2\", \"Isstemp2\") FROM STDIN (FORMAT BINARY)", ct))
                 {
                     await using var datenstrom = File.OpenRead(datei);
                     await using var entpackt = new GZipStream(datenstrom, CompressionMode.Decompress);
@@ -82,6 +82,7 @@ namespace MaschinenDataein.Helper
                         if (bereiche.TryGetValue(maschine, out var b) && zeit >= b.Von && zeit <= b.Bis) continue;
 
                         await schreiber.StartRowAsync(ct);
+                        await schreiber.WriteAsync(maxId + eingefuegt + 1, NpgsqlDbType.Bigint, ct);   // Spalte Id hat in der Datenbank keinen Standardwert
                         await schreiber.WriteAsync(zeit, NpgsqlDbType.Timestamp, ct);
                         await schreiber.WriteAsync(maschine, NpgsqlDbType.Bigint, ct);
                         for (int i = 2; i <= 6; i++)
@@ -90,6 +91,15 @@ namespace MaschinenDataein.Helper
                     }
                     await schreiber.CompleteAsync(ct);
                 }
+
+                // Falls doch eine Sequenz an Id hängt: auf den neuen Höchstwert setzen
+                try
+                {
+                    await using var befehl = new NpgsqlCommand(
+                        "SELECT setval(pg_get_serial_sequence('\"Temperaturdaten\"', 'Id'), (SELECT MAX(\"Id\") FROM \"Temperaturdaten\"))", verbindung);
+                    await befehl.ExecuteScalarAsync(ct);
+                }
+                catch (Exception ex) { _logger.LogInformation("Keine Sequenz an Temperaturdaten.Id: {Meldung}", ex.Message); }
 
                 Status = $"fertig: {eingefuegt} Zeilen eingefügt, neue Ids > {maxId} ({DateTime.Now:dd.MM.yyyy HH:mm})";
                 _logger.LogInformation("Temperatur-Import fertig: {Anzahl} Zeilen eingefügt (neue Ids > {MaxId}).", eingefuegt, maxId);
