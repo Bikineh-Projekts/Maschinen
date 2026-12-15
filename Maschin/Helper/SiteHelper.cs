@@ -8,6 +8,9 @@ namespace MaschinenDataein.Helper
     /// </summary>
     public static class SiteHelper
     {
+        /// <summary>Deutsche Zahlen- und Datumsformate (1.234,5) – unabhängig von der Sprache des Servers.</summary>
+        public static readonly System.Globalization.CultureInfo De = System.Globalization.CultureInfo.GetCultureInfo("de-DE");
+
         public const int IstMin = 200, IstMax = 2600;     // 20–260 °C
         public const int SollMin = 500, SollMax = 2600;   // 50–260 °C
 
@@ -18,7 +21,6 @@ namespace MaschinenDataein.Helper
         public static decimal Grad(int rohwert) => rohwert / 10m;
 
         /// <summary>Temperatur als Text mit einer Nachkommastelle, z. B. "100,0".</summary>
-        public static string Text(decimal grad)
-            => grad.ToString("0.0", System.Globalization.CultureInfo.GetCultureInfo("de-DE"));
+        public static string Text(decimal grad) => grad.ToString("0.0", De);
     }
 }

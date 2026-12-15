@@ -1,4 +1,4 @@
-﻿@using MaschinenDataein.Models.PaginatedModel
+@using MaschinenDataein.Models.PaginatedModel
 @model PaginatedListItem
 
 @*
@@ -27,8 +27,8 @@
         <div class="seiten-info">
             @if (Model.TotalItemCount > 0)
             {
-                <span>Einträge <strong>@Model.FirstItemOnPage.ToString("N0")–@Model.LastItemOnPage.ToString("N0")</strong>
-                      von <strong>@Model.TotalItemCount.ToString("N0")</strong></span>
+                <span>Einträge <strong>@Model.FirstItemOnPage.ToString("N0", SiteHelper.De)–@Model.LastItemOnPage.ToString("N0", SiteHelper.De)</strong>
+                      von <strong>@Model.TotalItemCount.ToString("N0", SiteHelper.De)</strong></span>
             }
             else
             {

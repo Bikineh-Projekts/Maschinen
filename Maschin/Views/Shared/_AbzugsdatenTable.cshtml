@@ -39,8 +39,8 @@
                             </td>
                             <td>@(AbzugsDaten.Maschine ?? "–")</td>
                             <td>@(string.IsNullOrWhiteSpace(AbzugsDaten.Name) ? "–" : AbzugsDaten.Name)</td>
-                            <td class="text-end">@AbzugsDaten.PackungenproAbzug.ToString("N0") Stück</td>
-                            <td class="text-end">@((AbzugsDaten.Abzuglaenge / 10.0).ToString("N1")) mm</td>
+                            <td class="text-end">@AbzugsDaten.PackungenproAbzug.ToString("N0", SiteHelper.De) Stück</td>
+                            <td class="text-end">@((AbzugsDaten.Abzuglaenge / 10.0).ToString("N1", SiteHelper.De)) mm</td>
                         </tr>
                     }
                 </tbody>

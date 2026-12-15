@@ -1,4 +1,4 @@
-﻿@using MaschinenDataein.Models.ModelView
+@using MaschinenDataein.Models.ModelView
 @using MaschinenDataein.Models.PaginatedModel
 @model List<LeistungsdatenModelView>
 
@@ -41,8 +41,8 @@
                         <td class="text-center">@(item.Maschine ?? "–")</td>
                         <td>@(string.IsNullOrWhiteSpace(item.Name) ? "–" : item.Name)</td>
 
-                        <td class="text-end fw-bold">@item.Maschinentakte.ToString("N0")</td>
-                        <td class="text-end">@item.Packungszaehler.ToString("N0")</td>
+                        <td class="text-end fw-bold">@item.Maschinentakte.ToString("N0", SiteHelper.De)</td>
+                        <td class="text-end">@item.Packungszaehler.ToString("N0", SiteHelper.De)</td>
                     </tr>
                 }
             </tbody>

@@ -33,8 +33,8 @@ if ($Backup) {
     & $pgRestore -U $Benutzer -h localhost -d $Datenbank --no-owner --no-privileges $Backup
 }
 
-# Schema ergänzen (legt nur fehlende Tabellen an), dann neue Tabelle und Indizes
-Get-ChildItem "$PSScriptRoot\PostgreSQL\*.sql" | Sort-Object Name | ForEach-Object {
+# Schema ergänzen (legt nur fehlende Tabellen an) – macht die Anwendung beim Start auch selbst
+Get-Item "$PSScriptRoot\..\Maschin\Datenbank\Schema.sql" | ForEach-Object {
     Write-Host $_.Name
     & $psql -U $Benutzer -h localhost -d $Datenbank -v ON_ERROR_STOP=1 -q -f $_.FullName
 }

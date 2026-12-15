@@ -1,4 +1,4 @@
-﻿@using MaschinenDataein.Models.Data
+@using MaschinenDataein.Models.Data
 @using MaschinenDataein.Controllers
 @model List<Planungs>
 
@@ -359,7 +359,7 @@
                                 <td>@item.Id</td>
                                 <td>@(item.Maschine?.Bezeichnung ?? "—")</td>
                                 <td>@(item.Artikel ?? "—")</td>
-                                <td class="text-end">@(item.Sollmenge?.ToString("N0") ?? "—")</td>
+                                <td class="text-end">@(item.Sollmenge?.ToString("N0", SiteHelper.De) ?? "—")</td>
                                 <td>@(item.Starten?.ToString(@"hh\:mm") ?? "—")</td>
                                 <td>@(item.Stoppen?.ToString(@"hh\:mm") ?? "—")</td>
                                 <td class="text-end">@(item.Pause.HasValue ? item.Pause + " Min" : "—")</td>
@@ -367,7 +367,7 @@
                                 <td>@(item.MHD?.ToString("dd.MM.yy") ?? "—")</td>
                                 <td>@(item.Kartonsanzahl ?? "—")</td>
                                 <td class="text-end">@(item.PersonalIst?.ToString() ?? "—")</td>
-                                <td class="text-end">@(item.Fertigware?.ToString("N0") ?? "—")</td>
+                                <td class="text-end">@(item.Fertigware?.ToString("N0", SiteHelper.De) ?? "—")</td>
                                 <td class="no-print">
                                     <form asp-action="Delete" asp-controller="Planung" method="post" class="d-inline"
                                           onsubmit="return confirm('Eintrag #@item.Id wirklich löschen?')">
@@ -384,9 +384,9 @@
                     <tfoot>
                         <tr>
                             <td colspan="3">Summe</td>
-                            <td class="text-end">@summeSoll.ToString("N0")</td>
+                            <td class="text-end">@summeSoll.ToString("N0", SiteHelper.De)</td>
                             <td colspan="7"></td>
-                            <td class="text-end">@summeFertig.ToString("N0")</td>
+                            <td class="text-end">@summeFertig.ToString("N0", SiteHelper.De)</td>
                             <td class="no-print"></td>
                         </tr>
                     </tfoot>

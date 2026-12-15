@@ -566,6 +566,7 @@ main table > tbody > tr > * .form-select {
 .status-marke.info { color: var(--md-text); }
 .status-marke.info::before { background: transparent; border: 1px solid var(--md-linie-stark); }
 
+
 /* ── Hinweise ohne Daten ────────────────────────────────────────────────── */
 .leer-hinweis {
     background: var(--md-flaeche);
@@ -1022,33 +1023,75 @@ main .hf-badge { border-radius: var(--md-radius) !important; }
     .filter-knoepfe { margin-left: 0; width: 100%; }
     .filter-knoepfe > * { flex: 1; }
 
-    
+    main table.table:not(.tabelle-quer) thead { display: none; }
 
-    
+    main table.table:not(.tabelle-quer),
+    main table.table:not(.tabelle-quer) > tbody,
+    main table.table:not(.tabelle-quer) > tfoot,
+    main table.table:not(.tabelle-quer) > tbody > tr,
+    main table.table:not(.tabelle-quer) > tfoot > tr {
+        display: block;
+        width: 100%;
+        border: 0;
+    }
 
-    
+    main table.table:not(.tabelle-quer) > tbody > tr,
+    main table.table:not(.tabelle-quer) > tfoot > tr {
+        background: var(--md-flaeche);
+        border: 1px solid var(--md-rand);
+        border-radius: var(--md-radius);
+        margin-bottom: .5rem;
+        overflow: hidden;
+    }
 
-    
+    main table.table:not(.tabelle-quer) > tbody > tr > td,
+    main table.table:not(.tabelle-quer) > tfoot > tr > td {
+        display: block;
+        position: relative;
+        min-height: 2.3rem;
+        padding: .45rem .8rem .45rem 42% !important;
+        text-align: right !important;
+        border: 0;
+        border-bottom: 1px solid var(--md-rand-leise);
+        white-space: normal;
+        word-break: break-word;
+        --bs-table-bg-type: transparent;
+    }
 
-    
+    main table.table:not(.tabelle-quer) > tbody > tr > td:last-child,
+    main table.table:not(.tabelle-quer) > tfoot > tr > td:last-child { border-bottom: 0; }
 
-    
+    main table.table:not(.tabelle-quer) > tbody > tr > td::before,
+    main table.table:not(.tabelle-quer) > tfoot > tr > td::before {
+        content: attr(data-label);
+        position: absolute;
+        left: .8rem;
+        top: .5rem;
+        width: calc(42% - 1.2rem);
+        text-align: left;
+        font-family: var(--md-schrift-eng);
+        font-size: .8rem;
+        font-weight: 600;
+        color: var(--md-text-2);
+        white-space: normal;
+    }
 
-    
-    
+    main table.table:not(.tabelle-quer) td.ohne-label { padding-left: .8rem !important; }
+    main table.table:not(.tabelle-quer) td.ohne-label::before { display: none; }
 
-    
-    
+    main table.table:not(.tabelle-quer) td.eingabe { padding: .55rem .8rem !important; text-align: left !important; }
+    main table.table:not(.tabelle-quer) td.eingabe::before { position: static; display: block; width: auto; margin-bottom: .25rem; }
 
-    
-    
-    
-    
-    
+    main table.table:not(.tabelle-quer) > tbody > tr.eingabe-zeile { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    main table.table:not(.tabelle-quer) > tbody > tr.eingabe-zeile > td { border-bottom: 1px solid var(--md-rand-leise); }
+    main table.table:not(.tabelle-quer) > tbody > tr.eingabe-zeile > td.ohne-label,
+    main table.table:not(.tabelle-quer) > tbody > tr.eingabe-zeile > td.breit { grid-column: 1 / -1; }
+    main table.table:not(.tabelle-quer) > tbody > tr.eingabe-zeile > td:not(.eingabe):not(.ohne-label) { padding: .55rem .8rem !important; text-align: left !important; }
+    main table.table:not(.tabelle-quer) > tbody > tr.eingabe-zeile > td:not(.eingabe):not(.ohne-label)::before { position: static; display: block; width: auto; margin-bottom: .25rem; }
 
-    
+    main table.table:not(.tabelle-quer) td:empty { display: none; }
 
-    
+    main table.table:not(.tabelle-quer) > tbody > tr > td.kartenkopf { background: var(--md-flaeche-2); font-weight: 600; }
 
     .tabelle-karte { background: transparent; border: 0; overflow: visible; }
     .tabelle-karte .table-responsive { overflow: visible; }
@@ -1198,13 +1241,15 @@ main table td.mono { white-space: nowrap; }
 /* ==========================================================================
    Temperatur: Regelgüte (im Ziel, zu kalt, zu warm)
    ========================================================================== */
+.ampel { font-weight: 600; }
+.ampel.gut { color: var(--uhr-gut); } .ampel.mittel { color: var(--status-warnung-text); } .ampel.schlecht { color: var(--uhr-schlecht); }
 .regelguete-maschine { font-size: 1rem; margin: .6rem 0 .5rem !important; }
 .regelguete-reihe { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-bottom: .75rem; }
 
 .rg-titel { font-family: var(--md-schrift-eng); font-weight: 600; }
 
-.ampel { font-weight: 600; }
-.ampel.gut { color: var(--uhr-gut); } .ampel.mittel { color: var(--status-warnung-text); } .ampel.schlecht { color: var(--uhr-schlecht); }
+
+  
 @media (max-width: 767.98px) { .regelguete-reihe { grid-template-columns: 1fr; }  }
 
 /* Vorschlag – Kopfzeile und Fußnote */
@@ -1212,6 +1257,7 @@ main table td.mono { white-space: nowrap; }
 .vorschlag-kern strong { color: var(--uhr-gut); font-size: 1.2rem; font-weight: 600; }
 .vorschlag-ersparnis { margin-left: .5rem; padding: .05rem .4rem; border-radius: var(--md-radius); background: color-mix(in srgb, var(--uhr-gut) 14%, transparent); color: var(--uhr-gut); font-family: var(--md-schrift-mono); font-weight: 600; font-size: .85rem; }
 .vorschlag-fuss { margin: .3rem 0 0; font-size: .8rem; color: var(--md-text-3); }
+
 
 /* ==========================================================================
    „Das Wichtigste“ – Erkenntnisse in Alltagssprache (alle Auswerteseiten)
@@ -1297,7 +1343,7 @@ main table td.mono { white-space: nowrap; }
 .ev-karte { background: var(--md-flaeche); border: 1px solid var(--md-rand); border-radius: var(--md-radius); padding: .9rem 1.1rem; min-width: 0; }
 .ev-karte h3 { font-size: .98rem; margin: 0 0 .15rem !important; }
 .ev-hinweis { font-size: .78rem; color: var(--md-text-3); margin: 0 0 .7rem; }
-.hz-zeile { display: grid; grid-template-columns: 5.6rem minmax(0, 1fr) 2.8rem; align-items: center; gap: .5rem; margin-bottom: .45rem; }
+.hz-zeile { display: grid; grid-template-columns: 9rem minmax(0, 1fr) 2.8rem; align-items: center; gap: .5rem; margin-bottom: .45rem; }
 .hz-monat { font-size: .82rem; color: var(--md-text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hz-balken { display: flex; height: 1.55rem; border-radius: var(--md-radius); overflow: hidden; background: var(--md-rand-leise); }
 .hz-balken span { display: flex; align-items: center; justify-content: center; color: #fff; font-family: var(--md-schrift-mono); font-size: .75rem; font-weight: 600; white-space: nowrap; overflow: hidden; }
