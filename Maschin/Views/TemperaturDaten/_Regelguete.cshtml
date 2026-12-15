@@ -12,11 +12,9 @@
 @if (Model.Any(x => x.Form.N > 0))
 {
     <section class="regelguete mb-4" aria-labelledby="regelguete-titel">
-        <h2 class="abschnitt" id="regelguete-titel">Regelgüte im Zeitraum</h2>
+        <h2 class="abschnitt" id="regelguete-titel">Wie gut werden die Temperaturen gehalten?</h2>
         <p class="seiten-einleitung">
-            Wie gut hält die Regelung den Sollwert? Balken = Häufigkeit der Abweichung Ist − Soll, Kurve = angepasste Normalverteilung.
-            <strong>Cpk</strong> misst die Fähigkeit gegen das Toleranzband ±@Regelguete.Toleranz.ToString("0", de) K: ab 1,33 fähig, unter 1,0 nicht fähig.
-            Anlauf und Programmwechsel zählen mit und drücken den Cpk – den Normalbetrieb zeigt der Anteil <em>in ±5 K</em>.
+            Im Ziel heißt: höchstens 5 °C neben dem Sollwert. Grün = im Ziel, blau = zu kalt, rot = zu warm.
         </p>
 
         @foreach (var m in Model.Where(x => x.Form.N > 0))
@@ -25,6 +23,42 @@
             <div class="regelguete-reihe">
                 @foreach (var (titel, g) in new[] { ("Formwerkzeug", m.Form), ("Siegelwerkzeug", m.Siegel) })
                 {
+                    var kalt = g.AnteilKalt; var ziel = g.AnteilInToleranz5; var warm = g.AnteilWarm;
+                    <div class="ziel-karte @g.Ampel.ToString().ToLowerInvariant()">
+                        <div class="ziel-kopf">
+                            <span class="rg-titel">@titel</span>
+                            <span class="ziel-urteil">@g.Urteil</span>
+                        </div>
+                        <div class="ziel-zahl"><strong>@Zahl(ziel, "0") %</strong> der Zeit im Ziel</div>
+                        <div class="zielbalken" role="img" aria-label="@($"{titel}: {kalt:0} % zu kalt, {ziel:0} % im Ziel, {warm:0} % zu warm")">
+                            @if (kalt >= 0.5) {<span class="kalt" style="width:@Z(kalt)%">@(kalt >= 8 ? Zahl(kalt, "0") + " %" : "")</span>}
+                            @if (ziel >= 0.5) {<span class="ziel" style="width:@Z(ziel)%">@(ziel >= 8 ? Zahl(ziel, "0") + " %" : "")</span>}
+                            @if (warm >= 0.5) {<span class="warm" style="width:@Z(warm)%">@(warm >= 8 ? Zahl(warm, "0") + " %" : "")</span>}
+                        </div>
+                        <div class="zielbalken-legende">
+                            <span><i style="background:#3b82c4"></i>zu kalt @Zahl(kalt, "0") %</span>
+                            <span><i style="background:var(--uhr-gut)"></i>im Ziel @Zahl(ziel, "0") %</span>
+                            <span><i style="background:var(--uhr-schlecht)"></i>zu warm @Zahl(warm, "0") %</span>
+                        </div>
+                        <p class="ziel-satz">Im Schnitt @(Math.Abs(g.Mu) < 0.5 ? "genau auf dem Sollwert" : $"{Zahl(Math.Abs(g.Mu), "0")} °C {(g.Mu < 0 ? "zu kalt" : "zu warm")}").</p>
+                    </div>
+                }
+            </div>
+        }
+
+        <details class="fachdetails">
+            <summary>Verteilung und Prozessfähigkeit (Cpk) <small>– für Fachleute</small></summary>
+            <div class="fachdetails-inhalt">
+                <p class="seiten-einleitung">
+                    Balken = Häufigkeit der Abweichung Ist − Soll in 2-K-Klassen, Kurve = angepasste Normalverteilung, grünes Feld = Toleranz ±@Regelguete.Toleranz.ToString("0", de) K.
+                    <strong>Cpk</strong> = min(OTG − μ, μ − UTG) / 3σ: ab 1,33 fähig, unter 1,0 nicht fähig. Anlauf und Programmwechsel zählen mit und senken den Cpk.
+                </p>
+                @foreach (var m in Model.Where(x => x.Form.N > 0))
+                {
+                    <h3 class="regelguete-maschine">@m.Maschine</h3>
+                    <div class="regelguete-reihe">
+                        @foreach (var (titel, g) in new[] { ("Formwerkzeug", m.Form), ("Siegelwerkzeug", m.Siegel) })
+                        {
                     const double W = 420, H = 170, L = 8, R = 8, Oben = 10, Unten = 140;
                     double X(double k) => L + (W - L - R) * (k + Regelguete.Spanne) / (2 * Regelguete.Spanne);
                     var maxN = Math.Max(1, g.Klassen.Count > 0 ? g.Klassen.Values.Max() : 1);
@@ -72,9 +106,8 @@
                             <div><dt>Messwerte</dt><dd>@g.N.ToString("N0", de)</dd></div>
                         </dl>
                     </figure>
-                }
-            </div>
-
+                        }
+                    </div>
             @if (m.Programme.Count > 1)
             {
                 <div class="tabelle-karte mb-3">
@@ -100,6 +133,8 @@
                     </div>
                 </div>
             }
-        }
+                }
+            </div>
+        </details>
     </section>
 }

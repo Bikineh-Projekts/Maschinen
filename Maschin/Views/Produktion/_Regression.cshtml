@@ -7,13 +7,7 @@
     string Z(double v) => v.ToString("0.#", inv);
     var mehrereMaschinen = Model.Laeufe.Select(l => l.MaschinenId).Distinct().Count() > 1;
 
-    var geraden = Model.Laeufe
-        .GroupBy(l => (l.Maschine, l.Programm))
-        .Select(g => Regressionsgerade.Berechnen(g.Key.Programm, g.Key.Maschine, g))
-        .Where(r => r != null).Select(r => r!)
-        .OrderByDescending(r => r.Punkte.Sum(pt => pt.Packungen))
-        .Take(6)
-        .ToList();
+    var geraden = Model.Geraden;
 
     const double W = 820, H = 300, L = 60, R = 16, Oben = 14, Unten = 262;
     var xMax = geraden.Count > 0 ? geraden.SelectMany(r => r.Punkte).Max(pt => pt.Stunden) : 1;
@@ -31,11 +25,10 @@
 @if (geraden.Count > 0)
 {
     <section class="regression mt-4 mb-4" aria-labelledby="regression-titel">
-        <h2 class="abschnitt" id="regression-titel">Leistung je Programm – Regression</h2>
+        <h2 class="abschnitt" id="regression-titel">Wie schnell läuft jedes Programm?</h2>
         <p class="seiten-einleitung">
-            Jeder Punkt ist ein Produktionslauf. Die Gerade <span class="mono">Packungen = a + b · Laufzeit</span> (kleinste Quadrate) trennt
-            die echte Leistung <strong>b</strong> (Packungen je Stunde) vom Verlust beim Anlauf <strong>a</strong>.
-            R² nahe 1 = das Programm läuft gleichmäßig.
+            Jeder Punkt ist ein Produktionslauf: je länger ein Lauf, desto mehr Packungen. Die Linie zeigt, wie viele Packungen
+            pro Stunde ein Programm wirklich schafft – und wie viel Zeit beim Anlauf verloren geht.
         </p>
 
         <div class="regression-karte">
@@ -74,28 +67,20 @@
                 }
             </svg>
 
-            <div class="table-responsive mt-2">
-                <table class="table regression-tabelle">
-                    <thead>
-                        <tr><th>Programm</th><th>Läufe</th><th>b · Leistung</th><th>a · Anlauf</th><th>R²</th></tr>
-                    </thead>
-                    <tbody>
-                        @for (int i = 0; i < geraden.Count; i++)
-                        {
-                            var g = geraden[i];
-                            <tr>
-                                <td class="fw-semibold"><span class="legende-punkt" style="background:var(--viz-@(i + 1))"></span>@g.Programm@(mehrereMaschinen ? " · " + g.Maschine : "")</td>
-                                <td class="mono">@g.N</td>
-                                <td class="mono">@g.B.ToString("N0", de) Pack./h</td>
-                                <td class="mono" title="Achsenabschnitt a in Packungen">
-                                    @((Math.Abs(g.A) < 0.5 ? 0 : g.A).ToString("N0", de))@if (g.AnlaufMinuten is double m) {<span class="text-muted"> ≈ @m.ToString("0", de) min</span>}
-                                </td>
-                                <td class="mono"><span class="cpk @(g.R2 >= 0.9 ? "gut" : g.R2 >= 0.7 ? "mittel" : "schlecht")">@g.R2.ToString("0.00", de)</span></td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-            </div>
+            <ul class="regression-liste">
+                @for (int i = 0; i < geraden.Count; i++)
+                {
+                    var g = geraden[i];
+                    <li>
+                        <span class="legende-punkt" style="background:var(--viz-@(i + 1))"></span>
+                        <strong>@g.Programm@(mehrereMaschinen ? " · " + g.Maschine : "")</strong>
+                        <span class="rl-wert"><b>@g.B.ToString("N0", de)</b> Packungen pro Stunde</span>
+                        <span class="rl-wert">@(g.AnlaufMinuten is double m && m >= 1 ? $"Anlauf kostet ≈ {m.ToString("0", de)} min" : "kaum Anlaufverlust")</span>
+                        <span class="rl-sicher @(g.R2 >= 0.9 ? "gut" : g.R2 >= 0.7 ? "mittel" : "schlecht")" title="R² = @g.R2.ToString("0.00", de) aus @g.N Läufen">Verlässlichkeit @g.Verlaesslichkeit</span>
+                    </li>
+                }
+            </ul>
+            <p class="vorschlag-fuss">Rechnung: lineare Regression Packungen = a + b · Laufzeit (kleinste Quadrate) je Programm; b = Packungen je Stunde, Anlaufverlust = −a / b, Verlässlichkeit aus R² (hoch ≥ 0,9 · mittel ≥ 0,7).</p>
         </div>
     </section>
 }

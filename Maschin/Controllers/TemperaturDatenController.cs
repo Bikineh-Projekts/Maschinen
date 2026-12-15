@@ -80,9 +80,54 @@ namespace MaschinenDataein.Controllers
 
             ViewData["PaginatedListItem"] = paginatedListItem;
             ViewData["IsShowId"]          = true;
-            ViewBag.Regelguete = BerechneRegelguete(model, aktiveMaschinenIds);
+            var guete = BerechneRegelguete(model, aktiveMaschinenIds);
+            ViewBag.Regelguete = guete;
+            ViewBag.Fazit = Erkenntnisse(guete);
 
             return View("Index", modelView);
+        }
+
+        /// <summary>
+        /// Übersetzt die Regelgüte in Aussagen für Nicht-Fachleute: je Maschine und Werkzeug
+        /// „hält gut“ / „zu kalt“ / „schwankt“, mit dem Programm, bei dem es am schlechtesten läuft, und einem nächsten Schritt.
+        /// </summary>
+        private static List<Erkenntnis> Erkenntnisse(List<RegelgueteMaschine> guete)
+        {
+            var de = CultureInfo.GetCultureInfo("de-DE");
+            var liste = new List<Erkenntnis>();
+            foreach (var m in guete)
+            {
+                foreach (var (werkzeug, g, waehle) in new (string, Regelguete, Func<(string Programm, Regelguete Form, Regelguete Siegel), Regelguete>)[]
+                         { ("Formwerkzeug", m.Form, p => p.Form), ("Siegelwerkzeug", m.Siegel, p => p.Siegel) })
+                {
+                    if (g.N == 0) continue;
+                    var richtung = g.Mu < -0.5 ? $"im Schnitt {Math.Abs(g.Mu).ToString("0", de)} °C unter dem Sollwert"
+                                 : g.Mu > 0.5 ? $"im Schnitt {g.Mu.ToString("0", de)} °C über dem Sollwert"
+                                 : "im Schnitt genau auf dem Sollwert";
+                    var schlechtestes = m.Programme.Where(p => waehle(p).N >= 100)
+                        .OrderBy(p => waehle(p).AnteilInToleranz5).FirstOrDefault();
+                    var e = new Erkenntnis
+                    {
+                        Stufe = g.Ampel,
+                        Zahl = g.AnteilInToleranz5.ToString("0", de) + " %",
+                        ZahlText = "der Zeit im Ziel",
+                        Titel = $"{m.Maschine} · {werkzeug} {g.Urteil}",
+                        Text = $"Die Temperatur liegt {richtung}. Zu kalt: {g.AnteilKalt.ToString("0", de)} % der Zeit, zu warm: {g.AnteilWarm.ToString("0", de)} %."
+                    };
+                    if (g.Ampel != ErkenntnisStufe.Gut)
+                    {
+                        var wo = schlechtestes.Programm != null && waehle(schlechtestes).AnteilInToleranz5 < g.AnteilInToleranz5 + 0.5
+                            ? $" Am deutlichsten beim Programm {schlechtestes.Programm} (nur {waehle(schlechtestes).AnteilInToleranz5.ToString("0", de)} % im Ziel)."
+                            : "";
+                        e.Tun = (g.AnteilKalt > g.AnteilWarm
+                                    ? $"Heizung und Temperaturfühler des {werkzeug}s prüfen – das Werkzeug erreicht den Sollwert oft nicht."
+                                    : $"Regelung des {werkzeug}s prüfen lassen – es wird oft zu warm, das kostet Energie und kann die Siegelnaht schädigen.")
+                                + wo;
+                    }
+                    liste.Add(e);
+                }
+            }
+            return liste.OrderByDescending(e => e.Stufe).ToList();
         }
 
         /// <summary>
@@ -112,9 +157,13 @@ namespace MaschinenDataein.Controllers
                     S1 = g.Sum(x => (x.Isstemp1 - x.Solltemp1) / 10.0),
                     Q1 = g.Sum(x => (x.Isstemp1 - x.Solltemp1) / 10.0 * ((x.Isstemp1 - x.Solltemp1) / 10.0)),
                     T1 = g.LongCount(x => x.Isstemp1 - x.Solltemp1 <= 50 && x.Solltemp1 - x.Isstemp1 <= 50),
+                    K1 = g.LongCount(x => x.Solltemp1 - x.Isstemp1 > 50),
+                    W1 = g.LongCount(x => x.Isstemp1 - x.Solltemp1 > 50),
                     S2 = g.Sum(x => (x.Isstemp2 - x.Solltemp2) / 10.0),
                     Q2 = g.Sum(x => (x.Isstemp2 - x.Solltemp2) / 10.0 * ((x.Isstemp2 - x.Solltemp2) / 10.0)),
-                    T2 = g.LongCount(x => x.Isstemp2 - x.Solltemp2 <= 50 && x.Solltemp2 - x.Isstemp2 <= 50)
+                    T2 = g.LongCount(x => x.Isstemp2 - x.Solltemp2 <= 50 && x.Solltemp2 - x.Isstemp2 <= 50),
+                    K2 = g.LongCount(x => x.Solltemp2 - x.Isstemp2 > 50),
+                    W2 = g.LongCount(x => x.Isstemp2 - x.Solltemp2 > 50)
                 })
                 .ToList();
 
@@ -135,8 +184,8 @@ namespace MaschinenDataein.Controllers
                 {
                     var name = ProgrammnamenHelper.GetName(maschine, z.PRnummer);
                     name = string.IsNullOrWhiteSpace(name) ? $"Programm {z.PRnummer}" : name.Trim();
-                    var form = new Regelguete { N = z.N, Summe = z.S1, Quadratsumme = z.Q1, InToleranz5 = z.T1 };
-                    var siegel = new Regelguete { N = z.N, Summe = z.S2, Quadratsumme = z.Q2, InToleranz5 = z.T2 };
+                    var form = new Regelguete { N = z.N, Summe = z.S1, Quadratsumme = z.Q1, InToleranz5 = z.T1, ZuKalt = z.K1, ZuWarm = z.W1 };
+                    var siegel = new Regelguete { N = z.N, Summe = z.S2, Quadratsumme = z.Q2, InToleranz5 = z.T2, ZuKalt = z.K2, ZuWarm = z.W2 };
                     m.Form.Hinzufuegen(form);
                     m.Siegel.Hinzufuegen(siegel);
                     if (!programme.TryGetValue(name, out var p)) programme[name] = p = (new Regelguete(), new Regelguete());

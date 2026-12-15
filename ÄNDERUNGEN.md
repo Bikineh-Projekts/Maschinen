@@ -202,3 +202,14 @@ Render-Dashboard per User Secrets setzen (Rechtsklick Projekt → „Geheime Ben
 - **Vorschlag Reihenfolge** vereinfacht: eine Kennzahl (Temperatursprünge vorher → nachher), Balken + Gauß-Kurve
   aus Kleinste-Quadrate-Anpassung mit R²; Liste einklappbar. Solltemperaturen je Programm jetzt aus den
   Messdaten (Median); nur KOCHSCHINK und 6.2 GAS HF bleiben Annahme.
+
+## Update 13 – Verständlich für Nicht-Fachleute
+- Neuer Block **„Das Wichtigste“** (`Views/Shared/_Fazit.cshtml`, `Erkenntnis`) oben auf Temperatur, Energie und Produktion:
+  Ampel, eine große Zahl, ein Satz in Alltagssprache, darunter „Was tun?“. Die Sätze werden aus denselben Berechnungen
+  erzeugt (Regelgüte, Regression, Reihenfolge-Vorschlag, Energieschätzung).
+- Temperatur: je Werkzeug „x % der Zeit im Ziel“ mit Balken zu kalt | im Ziel | zu warm. Histogramm, Normalverteilung
+  und Cpk sowie die Messwerttabelle sind eingeklappt („für Fachleute“).
+- Produktion: Regression als Sätze („≈ 1.200 Packungen pro Stunde · Anlauf kostet ≈ 12 min · Verlässlichkeit hoch“),
+  Vorschlag als Kette Uhrzeit → Programm → Temperatur. Tabellen eingeklappt.
+- Energie: kWh statt kJ, Euro-Schätzung (Annahme 0,25 €/kWh in `EnergieAnnahmen.StrompreisEuroKwh`), kWh je 1.000 Packungen.
+  Abweichungsdiagramm entfernt (steht auf der Temperaturseite), Tabellen und Rechenweg eingeklappt.

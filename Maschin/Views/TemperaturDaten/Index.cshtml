@@ -12,10 +12,20 @@
 
     @await Html.PartialAsync("_PartialFilter")
 
+    @if (ViewBag.Fazit is List<Erkenntnis> fazit)
+    {
+        @await Html.PartialAsync("_Fazit", fazit)
+    }
+
     @if (ViewBag.Regelguete is List<RegelgueteMaschine> guete)
     {
         @await Html.PartialAsync("_Regelguete", guete)
     }
 
-    @await Html.PartialAsync("_TemperaturdatenTable", Model)
+    <details class="fachdetails" @(ViewBag.Regelguete is List<RegelgueteMaschine> rg && rg.Any(x => x.Form.N > 0) ? "" : "open")>
+        <summary>Alle Messwerte als Tabelle</summary>
+        <div class="fachdetails-inhalt">
+            @await Html.PartialAsync("_TemperaturdatenTable", Model)
+        </div>
+    </details>
 </div>

@@ -13,6 +13,8 @@ namespace MaschinenDataein.Models.ModelView
         public const double HeizleistungFormKw = 3.0;
         /// <summary>Nennleistung Heizung Siegelwerkzeug in kW (Annahme).</summary>
         public const double HeizleistungSiegelKw = 3.0;
+        /// <summary>Strompreis für die Euro-Schätzung (Annahme, €/kWh).</summary>
+        public const double StrompreisEuroKwh = 0.25;
         /// <summary>Temperatur, die bei voller Heizleistung dauerhaft erreicht würde (°C).</summary>
         public const double VolllastTemperatur = 250.0;
         /// <summary>Hallentemperatur (°C).</summary>

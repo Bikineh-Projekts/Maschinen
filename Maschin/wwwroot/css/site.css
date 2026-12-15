@@ -1392,3 +1392,85 @@ main table td.mono { white-space: nowrap; }
 .regression .gerade { stroke-width: 2.5; stroke-linecap: round; }
 .regression-tabelle { margin-bottom: 0; }
 .legende-punkt { display: inline-block; width: .65rem; height: .65rem; border-radius: 50%; margin-right: .45rem; vertical-align: .05rem; }
+
+/* ==========================================================================
+   „Das Wichtigste“ – Erkenntnisse in Alltagssprache (alle Auswerteseiten)
+   ========================================================================== */
+.fazit { margin: .25rem 0 1.5rem; }
+.fazit-titel { font-size: 1.05rem; margin: 0 0 .6rem !important; display: flex; align-items: center; gap: .4rem; }
+.fazit-titel .bi { color: var(--uhr-mittel); }
+.fazit-liste { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: .75rem; }
+.erkenntnis { display: flex; gap: .9rem; align-items: flex-start; background: var(--md-flaeche); border: 1px solid var(--md-rand); border-left: 4px solid var(--viz-1); border-radius: var(--md-radius); padding: .8rem 1rem; }
+.erkenntnis.gut { border-left-color: var(--uhr-gut); }
+.erkenntnis.mittel { border-left-color: var(--uhr-mittel); }
+.erkenntnis.schlecht { border-left-color: var(--uhr-schlecht); }
+.erkenntnis-zahl { flex: 0 0 auto; min-width: 4.6rem; text-align: center; }
+.erkenntnis-zahl strong { display: block; font-family: var(--md-schrift-mono); font-size: 1.55rem; font-weight: 600; line-height: 1.1; color: var(--md-text); }
+.erkenntnis.gut .erkenntnis-zahl strong { color: var(--uhr-gut); }
+.erkenntnis.mittel .erkenntnis-zahl strong { color: var(--status-warnung-text); }
+.erkenntnis.schlecht .erkenntnis-zahl strong { color: var(--uhr-schlecht); }
+.erkenntnis-zahl span { display: block; font-size: .72rem; color: var(--md-text-3); margin-top: .15rem; line-height: 1.2; }
+.erkenntnis-text { min-width: 0; }
+.erkenntnis-text h3 { font-size: .98rem; margin: 0 0 .25rem !important; line-height: 1.3; }
+.erkenntnis-text h3 .bi { font-size: .9rem; }
+.erkenntnis.gut h3 .bi { color: var(--uhr-gut); }
+.erkenntnis.mittel h3 .bi { color: var(--uhr-mittel); }
+.erkenntnis.schlecht h3 .bi { color: var(--uhr-schlecht); }
+.erkenntnis.info h3 .bi { color: var(--viz-1); }
+.erkenntnis-text p { margin: 0; font-size: .88rem; color: var(--md-text-2); line-height: 1.45; }
+.erkenntnis-tun { margin-top: .4rem !important; color: var(--md-text) !important; }
+.erkenntnis-tun .bi { color: var(--viz-1); }
+
+/* Fachdetails: Tabellen und Formeln eingeklappt */
+.fachdetails { margin: 1.25rem 0; border: 1px solid var(--md-rand); border-radius: var(--md-radius); background: var(--md-flaeche); }
+.fachdetails > summary { cursor: pointer; padding: .7rem 1rem; font-family: var(--md-schrift-eng); font-weight: 600; color: var(--md-text-2); list-style: none; display: flex; align-items: center; gap: .5rem; }
+.fachdetails > summary::-webkit-details-marker { display: none; }
+.fachdetails > summary::before { content: "\F285"; font-family: "bootstrap-icons"; font-size: .8rem; transition: transform .15s; }
+.fachdetails[open] > summary::before { transform: rotate(90deg); }
+.fachdetails > summary small { font-weight: 400; color: var(--md-text-3); }
+.fachdetails-inhalt { padding: 0 1rem 1rem; }
+
+/* Ampelbalken zu kalt | im Ziel | zu warm */
+.zielbalken { display: flex; height: 1.6rem; border-radius: var(--md-radius); overflow: hidden; margin: .35rem 0 .3rem; background: var(--md-rand-leise); }
+.zielbalken span { display: flex; align-items: center; justify-content: center; font-family: var(--md-schrift-mono); font-size: .78rem; font-weight: 600; color: #fff; white-space: nowrap; overflow: hidden; }
+.zielbalken .kalt { background: #3b82c4; }
+.zielbalken .ziel { background: var(--uhr-gut); }
+.zielbalken .warm { background: var(--uhr-schlecht); }
+.zielbalken-legende { display: flex; flex-wrap: wrap; gap: .25rem 1rem; font-size: .78rem; color: var(--md-text-3); }
+.zielbalken-legende i { display: inline-block; width: .6rem; height: .6rem; border-radius: 2px; margin-right: .3rem; vertical-align: 0; }
+
+@media (max-width: 575.98px) {
+    .fazit-liste { grid-template-columns: 1fr; }
+    .erkenntnis { padding: .7rem .8rem; gap: .7rem; }
+    .erkenntnis-zahl { min-width: 3.8rem; }
+    .erkenntnis-zahl strong { font-size: 1.3rem; }
+}
+
+/* Temperatur: einfache Zielkarte je Werkzeug */
+.ziel-karte { background: var(--md-flaeche); border: 1px solid var(--md-rand); border-top: 3px solid var(--uhr-neutral); border-radius: var(--md-radius); padding: .8rem 1rem .75rem; }
+.ziel-karte.gut { border-top-color: var(--uhr-gut); }
+.ziel-karte.mittel { border-top-color: var(--uhr-mittel); }
+.ziel-karte.schlecht { border-top-color: var(--uhr-schlecht); }
+.ziel-kopf { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; flex-wrap: wrap; }
+.ziel-urteil { font-size: .85rem; font-weight: 600; }
+.ziel-karte.gut .ziel-urteil { color: var(--uhr-gut); }
+.ziel-karte.mittel .ziel-urteil { color: var(--status-warnung-text); }
+.ziel-karte.schlecht .ziel-urteil { color: var(--uhr-schlecht); }
+.ziel-zahl { margin-top: .35rem; color: var(--md-text-2); font-size: .9rem; }
+.ziel-zahl strong { font-family: var(--md-schrift-mono); font-size: 1.6rem; font-weight: 600; color: var(--md-text); margin-right: .25rem; }
+.ziel-satz { margin: .35rem 0 0; font-size: .85rem; color: var(--md-text-2); }
+.regression-liste { list-style: none; padding: 0; margin: .6rem 0 0; display: grid; gap: .35rem; }
+.regression-liste li { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem 1.1rem; padding: .4rem 0; border-top: 1px solid var(--md-rand-leise); font-size: .9rem; }
+.regression-liste li strong { min-width: 8.5rem; }
+.rl-wert { color: var(--md-text-2); }
+.rl-wert b { font-family: var(--md-schrift-mono); color: var(--md-text); font-size: 1rem; }
+.rl-sicher { margin-left: auto; font-size: .78rem; font-weight: 600; }
+.rl-sicher.gut { color: var(--uhr-gut); } .rl-sicher.mittel { color: var(--status-warnung-text); } .rl-sicher.schlecht { color: var(--uhr-schlecht); }
+@media (max-width: 575.98px) { .rl-sicher { margin-left: 0; } .regression-liste li strong { min-width: 0; width: 100%; } }
+/* Vorschlag: Reihenfolge als Kette */
+.reihenfolge { list-style: none; padding: 0; margin: .5rem 0 .6rem; display: flex; flex-wrap: wrap; gap: .4rem; counter-reset: rf; }
+.reihenfolge li { position: relative; display: flex; flex-direction: column; align-items: flex-start; padding: .35rem .6rem; border: 1px solid var(--md-rand); border-left: 3px solid var(--viz-1); border-radius: var(--md-radius); background: var(--md-hintergrund, transparent); font-size: .85rem; line-height: 1.25; }
+.reihenfolge li.angenommen { border-left-style: dashed; }
+.reihenfolge li + li::before { content: "\F138"; font-family: "bootstrap-icons"; position: absolute; left: -.38rem; top: 50%; transform: translate(-50%, -50%); font-size: .65rem; color: var(--md-text-3); }
+.rf-zeit { font-family: var(--md-schrift-mono); font-size: .72rem; color: var(--md-text-3); }
+.rf-temp { font-family: var(--md-schrift-mono); font-size: .8rem; color: var(--viz-2); }

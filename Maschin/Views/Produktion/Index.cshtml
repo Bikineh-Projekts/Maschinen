@@ -28,10 +28,10 @@
     {
         analyse.Kennzahlen.Add(new Kennzahl { Titel = "Packungen", Wert = Model.Packungen.ToString("N0", de), Hinweis = $"{Model.Laeufe.Count} Produktionsläufe, {Model.Programme.Count} Programme" });
         analyse.Kennzahlen.Add(new Kennzahl { Titel = "Leistung", Wert = Zahl(Model.PackungenProStunde, "N0") + " Pack./h", Hinweis = "Laufzeit " + Dauer(Model.Laufstunden) });
-        analyse.Kennzahlen.Add(new Kennzahl { Titel = "Heizenergie", Wert = Kj(Model.HeizenergieKj), Hinweis = Model.KjJePackung is double kp ? Zahl(kp) + " kJ je Packung" : null });
+        analyse.Kennzahlen.Add(new Kennzahl { Titel = "Heizenergie (geschätzt)", Wert = Zahl(Model.HeizenergieKj / 3600, "N0") + " kWh", Hinweis = Model.KjJePackung is double kp ? Zahl(kp / 3.6, "N1") + " Wh je Packung" : null });
         // Temperatur-RMSE nur, wenn im Zeitraum gemessen wurde – sonst Produktionstage
         if (Model.Rmse is double r)
-            analyse.Kennzahlen.Add(new Kennzahl { Titel = "Temperatur RMSE", Wert = Zahl(r) + " K", Hinweis = "typische Abweichung Ist – Soll" });
+            analyse.Kennzahlen.Add(new Kennzahl { Titel = "Temperatur", Wert = "± " + Zahl(r) + " °C", Hinweis = "typische Abweichung vom Sollwert (RMSE)" });
         else
             analyse.Kennzahlen.Add(new Kennzahl { Titel = "Produktionstage", Wert = Model.Laeufe.Select(l => l.Start.Date).Distinct().Count().ToString(de), Hinweis = "Tage mit mindestens einem Lauf" });
 
@@ -55,15 +55,68 @@
         var mitEnergie = Model.Programme.Where(p => p.KjJePackung.HasValue).OrderBy(p => p.KjJePackung).ToList();
         analyse.Diagramme.Add(new Diagramm
         {
-            Titel = "Energie je Packung",
-            Hinweis = "kJ · weniger ist besser",
+            Titel = "Heizenergie je Packung",
+            Hinweis = "Wh (geschätzt) · weniger ist besser",
             Art = DiagrammArt.BalkenWaagrecht,
-            Einheit = "kJ",
+            Einheit = "Wh",
             Breit = true,
             Beschriftungen = mitEnergie.Select(p => Name(p.Programm, p.Maschine)).ToList(),
-            Reihen = new List<Reihe> { new() { Name = "kJ je Packung", Farbe = "viz-3", Werte = mitEnergie.Select(p => (double?)Math.Round(p.KjJePackung!.Value, 1)).ToList() } }
+            Reihen = new List<Reihe> { new() { Name = "Wh je Packung", Farbe = "viz-3", Werte = mitEnergie.Select(p => (double?)Math.Round(p.KjJePackung!.Value / 3.6, 1)).ToList() } }
         });
 
+    }
+
+    // ── „Das Wichtigste“ in Alltagssprache ──
+    var fazit = new List<Erkenntnis>();
+    if (Model.HatDaten)
+    {
+        var tageAnzahl = Model.Laeufe.Select(l => l.Start.Date).Distinct().Count();
+        fazit.Add(new Erkenntnis
+        {
+            Zahl = Model.Packungen.ToString("N0", de), ZahlText = "Packungen",
+            Titel = $"{analyse.Zeitraum}: an {tageAnzahl} Tagen produziert",
+            Text = $"Reine Laufzeit {Dauer(Model.Laufstunden)}, im Schnitt {Zahl(Model.PackungenProStunde, "N0")} Packungen pro Stunde über alle Programme."
+        });
+
+        var geraden = Model.Geraden.Where(g => g.B > 0).ToList();
+        if (geraden.Count >= 2)
+        {
+            var schnell = geraden.MaxBy(g => g.B)!;
+            var langsam = geraden.MinBy(g => g.B)!;
+            fazit.Add(new Erkenntnis
+            {
+                Stufe = ErkenntnisStufe.Info,
+                Zahl = schnell.B.ToString("N0", de), ZahlText = "Pack. / Stunde",
+                Titel = $"Schnellstes Programm: {schnell.Programm}",
+                Text = $"{schnell.Programm} schafft im laufenden Betrieb etwa {schnell.B.ToString("N0", de)} Packungen pro Stunde, {langsam.Programm} nur etwa {langsam.B.ToString("N0", de)}."
+            });
+        }
+        var anlauf = Model.Geraden.Where(g => g.AnlaufMinuten is double m && m >= 5).MaxBy(g => g.AnlaufMinuten);
+        if (anlauf != null)
+        {
+            var laeufeProTag = (double)anlauf.N / Math.Max(1, tageAnzahl);
+            fazit.Add(new Erkenntnis
+            {
+                Stufe = anlauf.AnlaufMinuten >= 15 ? ErkenntnisStufe.Schlecht : ErkenntnisStufe.Mittel,
+                Zahl = "≈ " + anlauf.AnlaufMinuten!.Value.ToString("0", de) + " min", ZahlText = "Verlust je Anlauf",
+                Titel = $"{anlauf.Programm}: jeder Start kostet Zeit",
+                Text = $"Bei jedem neuen Lauf von {anlauf.Programm} fehlen am Ende rund {(anlauf.AnlaufMinuten.Value / 60 * anlauf.B).ToString("N0", de)} Packungen gegenüber dem vollen Tempo (Aufheizen, Einrichten). Im Zeitraum gab es {anlauf.N} Läufe.",
+                Tun = $"{anlauf.Programm} möglichst in wenigen, langen Läufen fahren statt in vielen kurzen."
+            });
+        }
+        var v = Model.Vorschlaege.Where(x => x.SpruengeIst > 0).MaxBy(x => 1 - x.SpruengeVorschlag / x.SpruengeIst);
+        if (v != null && v.SpruengeVorschlag < v.SpruengeIst * 0.9)
+        {
+            var proz = (1 - v.SpruengeVorschlag / v.SpruengeIst) * 100;
+            fazit.Add(new Erkenntnis
+            {
+                Stufe = ErkenntnisStufe.Mittel,
+                Zahl = "−" + proz.ToString("0", de) + " %", ZahlText = "Umheizen",
+                Titel = $"{v.Maschine}: bessere Reihenfolge möglich",
+                Text = $"Heute springt die Siegeltemperatur pro Tag um insgesamt etwa {v.SpruengeIst.ToString("N0", de)} °C. Mit der Reihenfolge weiter unten wären es nur {v.SpruengeVorschlag.ToString("N0", de)} °C – weniger Wartezeit und Energie beim Umrüsten.",
+                Tun = "Programme vom kühlsten zum heißesten und wieder zurück planen (siehe „Bessere Reihenfolge“)."
+            });
+        }
     }
 }
 
@@ -91,6 +144,8 @@ else
         Ein <strong>Produktionslauf</strong> endet bei Programmwechsel, Tageswechsel oder einer Pause über @ProduktionsLauf.NeuerLaufNachMinuten.ToString("0", de) Min.
     </p>
 
+    @await Html.PartialAsync("_Fazit", fazit)
+
     @await Html.PartialAsync("_Analyse", analyse)
 
     @await Html.PartialAsync("_Regression", Model)
@@ -98,7 +153,7 @@ else
     @if (Model.Vorschlaege.Count > 0)
     {
         <section class="vorschlaege mt-4 mb-4" aria-labelledby="vorschlag-titel">
-            <h2 class="abschnitt" id="vorschlag-titel">Vorschlag: Reihenfolge der Programme</h2>
+            <h2 class="abschnitt" id="vorschlag-titel">Bessere Reihenfolge für den Tag</h2>
             <p class="seiten-einleitung">
                 Kühl beginnen, heiß in der Mitte, kühl enden – nach Siegel-Solltemperatur. Das Werkzeug muss so seltener umheizen.
                 Balken = Programm (Breite = Ø Laufzeit je Tag), Linie = angepasste Gauß-Kurve.
@@ -114,7 +169,10 @@ else
         </section>
     }
 
-    <h2 class="abschnitt mt-4">Programme im Zeitraum</h2>
+    <details class="fachdetails">
+        <summary>Alle Zahlen: Programme und einzelne Läufe <small>– Tabellen</small></summary>
+        <div class="fachdetails-inhalt">
+    <h2 class="abschnitt mt-2">Programme im Zeitraum</h2>
     <div class="tabelle-karte mb-4">
         <div class="table-responsive">
             <table class="table">
@@ -215,4 +273,6 @@ else
             }
         </div>
     </section>
+        </div>
+    </details>
 }

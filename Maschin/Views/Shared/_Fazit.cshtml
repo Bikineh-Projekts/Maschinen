@@ -1,0 +1,31 @@
+@* „Das Wichtigste“: Ergebnisse der Berechnungen in Alltagssprache – Ampel, Aussage, Begründung, nächster Schritt *@
+@using MaschinenDataein.Models.ModelView
+@model List<Erkenntnis>
+@if (Model != null && Model.Count > 0)
+{
+    <section class="fazit" aria-labelledby="fazit-titel">
+        <h2 class="fazit-titel" id="fazit-titel"><i class="bi bi-lightbulb" aria-hidden="true"></i> Das Wichtigste</h2>
+        <div class="fazit-liste">
+            @foreach (var e in Model)
+            {
+                <article class="erkenntnis @e.Klasse">
+                    @if (e.Zahl != null)
+                    {
+                        <div class="erkenntnis-zahl">
+                            <strong>@e.Zahl</strong>
+                            @if (e.ZahlText != null) {<span>@e.ZahlText</span>}
+                        </div>
+                    }
+                    <div class="erkenntnis-text">
+                        <h3><i class="bi @e.Icon" aria-hidden="true"></i> @e.Titel</h3>
+                        <p>@e.Text</p>
+                        @if (!string.IsNullOrWhiteSpace(e.Tun))
+                        {
+                            <p class="erkenntnis-tun"><i class="bi bi-arrow-right-circle" aria-hidden="true"></i> <strong>Was tun?</strong> @e.Tun</p>
+                        }
+                    </div>
+                </article>
+            }
+        </div>
+    </section>
+}

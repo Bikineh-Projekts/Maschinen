@@ -35,10 +35,21 @@
     <header class="vorschlag-kopf">
         <h3>@Model.Maschine</h3>
         <p class="vorschlag-kern">
-            Temperatursprünge je Tag <span class="mono">@Model.SpruengeIst.ToString("N0", de) K</span> →
-            <strong class="mono">@Model.SpruengeVorschlag.ToString("N0", de) K</strong>@if (ersparnis > 0.5) {<span class="vorschlag-ersparnis">−@ersparnis.ToString("0", de) %</span>}
+            Umheizen pro Tag: heute <span class="mono">@Model.SpruengeIst.ToString("N0", de) °C</span> →
+            mit Vorschlag <strong class="mono">@Model.SpruengeVorschlag.ToString("N0", de) °C</strong>@if (ersparnis > 0.5) {<span class="vorschlag-ersparnis">−@ersparnis.ToString("0", de) %</span>}
         </p>
     </header>
+
+    <ol class="reihenfolge" aria-label="Vorgeschlagene Reihenfolge">
+        @foreach (var s in Model.Schritte)
+        {
+            <li class="@(s.Gemessen ? "" : "angenommen")">
+                <span class="rf-zeit">@Uhr(s.StartStunde)</span>
+                <strong>@s.Programm</strong>
+                <span class="rf-temp">@s.SiegelSoll.ToString("0", de) °C</span>
+            </li>
+        }
+    </ol>
 
     <div class="vorschlag-grafik">
         <svg viewBox="0 0 @Z(W) @Z(H)" role="img"
@@ -94,18 +105,9 @@
     </div>
 
     <p class="vorschlag-fuss">
-        Kurve: Gauß-Anpassung nach kleinsten Quadraten · Scheitel @Uhr(fit.Mu), Breite σ = @fit.Sigma.ToString("0.0", de) h ·
+        Balken = Programm (Höhe = Siegeltemperatur, Breite = übliche Laufzeit pro Tag). Kurve: Gauß-Anpassung nach kleinsten Quadraten · Scheitel @Uhr(fit.Mu), Breite σ = @fit.Sigma.ToString("0.0", de) h ·
         <span title="Bestimmtheitsmaß: Anteil der Temperaturänderungen, den die Glocke erklärt (1 = perfekt)">R² = @fit.R2.ToString("0.00", de)</span>
         @if (Model.HatAnnahmen) {<span> · gestrichelt = Solltemperatur angenommen</span>}
     </p>
 
-    <details class="vorschlag-details">
-        <summary>Reihenfolge als Liste</summary>
-        <ol>
-            @foreach (var s in Model.Schritte)
-            {
-                <li><span class="mono">@Uhr(s.StartStunde)–@Uhr(s.EndeStunde)</span> <strong>@s.Programm</strong> <span class="mono">@s.SiegelSoll.ToString("0", de) °C</span></li>
-            }
-        </ol>
-    </details>
 </article>

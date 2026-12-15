@@ -15,6 +15,9 @@ namespace MaschinenDataein.Models.ModelView
         public double Summe { get; set; }
         public double Quadratsumme { get; set; }
         public long InToleranz5 { get; set; }
+        /// <summary>Messwerte mehr als 5 K unter bzw. über dem Sollwert.</summary>
+        public long ZuKalt { get; set; }
+        public long ZuWarm { get; set; }
         /// <summary>Häufigkeit je Klasse, Schlüssel = Klassenanfang in K (−30, −28, … 28).</summary>
         public Dictionary<int, long> Klassen { get; set; } = new();
 
@@ -22,6 +25,21 @@ namespace MaschinenDataein.Models.ModelView
         public double Sigma => N > 1 ? Math.Sqrt(Math.Max(0, (Quadratsumme - N * Mu * Mu) / (N - 1))) : 0;
         public double? Cpk => N > 1 && Sigma > 0.01 ? Math.Min(Toleranz - Mu, Mu + Toleranz) / (3 * Sigma) : null;
         public double AnteilInToleranz5 => N > 0 ? InToleranz5 * 100.0 / N : 0;
+        public double AnteilKalt => N > 0 ? ZuKalt * 100.0 / N : 0;
+        public double AnteilWarm => N > 0 ? ZuWarm * 100.0 / N : 0;
+
+        /// <summary>Ampel für Laien: Anteil der Zeit im Zielbereich ±5 K.</summary>
+        public ErkenntnisStufe Ampel => N == 0 ? ErkenntnisStufe.Info
+            : AnteilInToleranz5 >= 90 ? ErkenntnisStufe.Gut
+            : AnteilInToleranz5 >= 70 ? ErkenntnisStufe.Mittel
+            : ErkenntnisStufe.Schlecht;
+
+        /// <summary>Kurzurteil in Alltagssprache.</summary>
+        public string Urteil => N == 0 ? "keine Messwerte"
+            : AnteilInToleranz5 >= 90 ? "hält die Temperatur gut"
+            : AnteilKalt > AnteilWarm * 2 ? (AnteilInToleranz5 >= 70 ? "oft etwas zu kalt" : "meist zu kalt")
+            : AnteilWarm > AnteilKalt * 2 ? (AnteilInToleranz5 >= 70 ? "oft etwas zu warm" : "meist zu warm")
+            : AnteilInToleranz5 >= 70 ? "schwankt etwas" : "schwankt stark";
 
         public string Stufe => Cpk switch
         {
@@ -44,6 +62,8 @@ namespace MaschinenDataein.Models.ModelView
             Summe += andere.Summe;
             Quadratsumme += andere.Quadratsumme;
             InToleranz5 += andere.InToleranz5;
+            ZuKalt += andere.ZuKalt;
+            ZuWarm += andere.ZuWarm;
             foreach (var (k, v) in andere.Klassen) Klassen[k] = Klassen.GetValueOrDefault(k) + v;
         }
     }

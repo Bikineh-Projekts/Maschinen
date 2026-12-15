@@ -94,6 +94,16 @@ namespace MaschinenDataein.Models.ModelView
         public DateTime? LetzteDaten { get; set; }
 
         public bool HatDaten => Laeufe.Count > 0;
+
+        private List<Regressionsgerade>? _geraden;
+        /// <summary>Regressionsgeraden je Programm (die 6 mit den meisten Packungen).</summary>
+        public List<Regressionsgerade> Geraden => _geraden ??= Laeufe
+            .GroupBy(l => (l.Maschine, l.Programm))
+            .Select(g => Regressionsgerade.Berechnen(g.Key.Programm, g.Key.Maschine, g))
+            .Where(r => r != null).Select(r => r!)
+            .OrderByDescending(r => r.Punkte.Sum(pt => pt.Packungen))
+            .Take(6)
+            .ToList();
         public long Packungen => Laeufe.Sum(l => l.Packungen);
         public double Laufstunden => Laeufe.Sum(l => l.Laufstunden);
         public double HeizenergieKj => Laeufe.Sum(l => l.HeizenergieKj ?? 0);
@@ -227,6 +237,8 @@ namespace MaschinenDataein.Models.ModelView
         public double B { get; set; }
         public double R2 { get; set; }
         public int N => Punkte.Count;
+        /// <summary>Verlässlichkeit der Geraden in Worten (aus R²).</summary>
+        public string Verlaesslichkeit => R2 >= 0.9 ? "hoch" : R2 >= 0.7 ? "mittel" : "gering";
         /// <summary>Anlaufverlust in Minuten Produktion: −a / b.</summary>
         public double? AnlaufMinuten => B > 0 && A < 0 ? -A / B * 60 : null;
 
