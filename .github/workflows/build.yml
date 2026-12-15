@@ -1,0 +1,21 @@
+name: Build
+
+# Prüft bei jedem Push und Pull Request, ob die Anwendung kompiliert (inkl. aller Razor-Views).
+on:
+  push:
+    branches: [main, gestaltung-leitwarte]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Restore
+        run: dotnet restore Maschin/MaschinenDataein.csproj
+      - name: Build
+        run: dotnet build Maschin/MaschinenDataein.csproj --no-restore -c Release
