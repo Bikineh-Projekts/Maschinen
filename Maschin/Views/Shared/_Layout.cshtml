@@ -47,6 +47,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     @* Diagramme: einmal zentral laden (Analyse-Reiter, Leistung, Temperatur, Häufigkeit) *@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
@@ -74,15 +75,15 @@
             <button type="button" class="menue-knopf" id="menueKnopf" aria-controls="hauptnav" aria-expanded="false">Menü</button>
             <nav class="hauptnav" id="hauptnav" aria-label="Hauptnavigation">
                 <ul>
-                    <li><a aria-current="@AriaAktiv("Home")" asp-controller="Home" asp-action="Index">Übersicht</a></li>
-                    <li><a aria-current="@AriaAktiv("Leistungsdaten")" asp-controller="LeistungsDaten" asp-action="Index">Leistung</a></li>
-                    <li><a aria-current="@AriaAktiv("AbzugsDaten")" asp-controller="Abzugsdaten" asp-action="Index">Abzug</a></li>
-                    <li><a aria-current="@AriaAktiv("TemperaturDaten")" asp-controller="TemperaturDaten" asp-action="Index">Temperatur</a></li>
-                    <li><a aria-current="@AriaAktiv("Alarmdaten")" asp-controller="AlarmDaten" asp-action="Index">Alarme</a></li>
-                    <li><a aria-current="@AriaAktiv("ZustandsDaten")" asp-controller="ZustandsDaten" asp-action="Index">Zustände</a></li>
-                    <li><a aria-current="@AriaAktiv("StoerungsDaten")" asp-controller="StoerungsDaten" asp-action="Index">Störungen</a></li>
-                    <li><a aria-current="@AriaAktiv("Haeufigkeit")" asp-controller="Haeufigkeit" asp-action="Index">Häufigkeit</a></li>
-                    <li><a aria-current="@AriaAktiv("Planung")" asp-controller="Planung" asp-action="Index">Planung</a></li>
+                    <li><a aria-current="@AriaAktiv("Home")" asp-controller="Home" asp-action="Index"><i class="bi bi-speedometer2" aria-hidden="true"></i>Übersicht</a></li>
+                    <li><a aria-current="@AriaAktiv("Leistungsdaten")" asp-controller="LeistungsDaten" asp-action="Index"><i class="bi bi-graph-up-arrow" aria-hidden="true"></i>Leistung</a></li>
+                    <li><a aria-current="@AriaAktiv("AbzugsDaten")" asp-controller="Abzugsdaten" asp-action="Index"><i class="bi bi-arrows-expand" aria-hidden="true"></i>Abzug</a></li>
+                    <li><a aria-current="@AriaAktiv("TemperaturDaten")" asp-controller="TemperaturDaten" asp-action="Index"><i class="bi bi-thermometer-half" aria-hidden="true"></i>Temperatur</a></li>
+                    <li><a aria-current="@AriaAktiv("Alarmdaten")" asp-controller="AlarmDaten" asp-action="Index"><i class="bi bi-bell" aria-hidden="true"></i>Alarme</a></li>
+                    <li><a aria-current="@AriaAktiv("ZustandsDaten")" asp-controller="ZustandsDaten" asp-action="Index"><i class="bi bi-activity" aria-hidden="true"></i>Zustände</a></li>
+                    <li><a aria-current="@AriaAktiv("StoerungsDaten")" asp-controller="StoerungsDaten" asp-action="Index"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i>Störungen</a></li>
+                    <li><a aria-current="@AriaAktiv("Haeufigkeit")" asp-controller="Haeufigkeit" asp-action="Index"><i class="bi bi-bar-chart" aria-hidden="true"></i>Häufigkeit</a></li>
+                    <li><a aria-current="@AriaAktiv("Planung")" asp-controller="Planung" asp-action="Index"><i class="bi bi-calendar-check" aria-hidden="true"></i>Planung</a></li>
                 </ul>
             </nav>
             <div class="kopf-werkzeuge">

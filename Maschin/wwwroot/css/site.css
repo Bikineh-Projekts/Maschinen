@@ -204,8 +204,7 @@ main { flex: 1; min-width: 0; width: 100%; max-width: 1480px; margin: 0 auto; }
 
 a { text-underline-offset: .18em; }
 
-/* Bootstrap-Icons und Font-Awesome-Reste: bewusst nicht mehr verwendet */
-.bi, .fas, .fa { display: none !important; }
+/* Icons nur in der Hauptnavigation */
 
 /* ── Knöpfe ─────────────────────────────────────────────────────────────── */
 .btn {
@@ -306,6 +305,8 @@ a { text-underline-offset: .18em; }
     margin-bottom: -1px;
     white-space: nowrap;
 }
+.hauptnav a .bi { margin-right: .4rem; font-size: .95em; color: var(--md-text-3); }
+.hauptnav a[aria-current="page"] .bi { color: var(--md-akzent); }
 .hauptnav a:hover { color: var(--md-text); }
 .hauptnav a[aria-current="page"] { color: var(--md-nav-aktiv); font-weight: 600; border-bottom-color: var(--md-nav-aktiv); }
 
@@ -387,6 +388,9 @@ main h3 { font-size: 1rem; font-weight: 600; color: var(--md-text); margin: 1.25
 }
 .filter-feld { display: flex; flex-direction: column; gap: .25rem; min-width: 11rem; }
 .filter-feld.breit { min-width: 15rem; }
+.datum-gruppe { display: flex; gap: .3rem; }
+.datum-gruppe .form-select { font-family: var(--md-schrift-mono); font-size: .92rem; width: auto; min-width: 4.6rem; padding-right: 1.9rem; }
+.datum-gruppe .form-select:last-child { min-width: 6rem; }
 .filter-knoepfe { display: flex; gap: .5rem; margin-left: auto; }
 
 .form-label,
@@ -1014,6 +1018,7 @@ main .hf-badge { border-radius: var(--md-radius) !important; }
     .form-control, .form-select { font-size: 16px; }
 
     .filter-feld, .filter-feld.breit { min-width: 0; flex: 1 1 100%; }
+    .datum-gruppe .form-select { flex: 1; min-width: 0; }
     .filter-knoepfe { margin-left: 0; width: 100%; }
     .filter-knoepfe > * { flex: 1; }
 

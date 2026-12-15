@@ -10,7 +10,10 @@
         @Html.Hidden("ActionForm",      filterModelView.ActionForm      ?? "Index")
         @Html.Hidden("ControllerName",  filterModelView.ControllerName)
 
-        @* Natives Datumsfeld: Browser zeigt den passenden Kalender, Wert ist immer yyyy-MM-dd *@
+        @* Hidden fields für Datum – werden von updateDate() aus den Auswahllisten gesetzt *@
+        <input type="hidden" id="DatumVon" name="DatumVon" value="@filterModelView.DatumVon.ToString("yyyy-MM-dd")" />
+        <input type="hidden" id="DatumBis" name="DatumBis" value="@filterModelView.DatumBis.ToString("yyyy-MM-dd")" />
+
         <div class="filter-feld breit">
             <label for="MaschinenId">Maschine</label>
             @Html.DropDownList("MaschinenId",
@@ -18,16 +21,52 @@
                 new { @class = "form-select", id = "MaschinenId" })
         </div>
 
-        <div class="filter-feld">
-            <label for="DatumVon">Von</label>
-            <input type="date" class="form-control" id="DatumVon" name="DatumVon" required
-                   value="@filterModelView.DatumVon.ToString("yyyy-MM-dd")" />
+        <div class="filter-feld datum">
+            <label for="vonDay">Startdatum</label>
+            <div class="datum-gruppe">
+                <select id="vonDay" class="form-select" aria-label="Startdatum Tag" onchange="updateDate('Von')">
+                    @for (int i = 1; i <= 31; i++)
+                    {
+                        <option value="@i" selected="@(i == filterModelView.DatumVon.Day)">@i.ToString("D2")</option>
+                    }
+                </select>
+                <select id="vonMonth" class="form-select" aria-label="Startdatum Monat" onchange="updateDate('Von')">
+                    @for (int i = 1; i <= 12; i++)
+                    {
+                        <option value="@i" selected="@(i == filterModelView.DatumVon.Month)">@i.ToString("D2")</option>
+                    }
+                </select>
+                <select id="vonYear" class="form-select" aria-label="Startdatum Jahr" onchange="updateDate('Von')">
+                    @for (int i = DateTime.Now.Year - 3; i <= DateTime.Now.Year + 1; i++)
+                    {
+                        <option value="@i" selected="@(i == filterModelView.DatumVon.Year)">@i.ToString("0")</option>
+                    }
+                </select>
+            </div>
         </div>
 
-        <div class="filter-feld">
-            <label for="DatumBis">Bis einschließlich</label>
-            <input type="date" class="form-control" id="DatumBis" name="DatumBis" required
-                   value="@filterModelView.DatumBis.ToString("yyyy-MM-dd")" />
+        <div class="filter-feld datum">
+            <label for="bisDay">Enddatum</label>
+            <div class="datum-gruppe">
+                <select id="bisDay" class="form-select" aria-label="Enddatum Tag" onchange="updateDate('Bis')">
+                    @for (int i = 1; i <= 31; i++)
+                    {
+                        <option value="@i" selected="@(i == filterModelView.DatumBis.Day)">@i.ToString("D2")</option>
+                    }
+                </select>
+                <select id="bisMonth" class="form-select" aria-label="Enddatum Monat" onchange="updateDate('Bis')">
+                    @for (int i = 1; i <= 12; i++)
+                    {
+                        <option value="@i" selected="@(i == filterModelView.DatumBis.Month)">@i.ToString("D2")</option>
+                    }
+                </select>
+                <select id="bisYear" class="form-select" aria-label="Enddatum Jahr" onchange="updateDate('Bis')">
+                    @for (int i = DateTime.Now.Year - 3; i <= DateTime.Now.Year + 1; i++)
+                    {
+                        <option value="@i" selected="@(i == filterModelView.DatumBis.Year)">@i.ToString("0")</option>
+                    }
+                </select>
+            </div>
         </div>
 
         <div class="filter-knoepfe">
@@ -44,13 +83,19 @@ else
 }
 
 <script>
-    // "Bis" darf nicht vor "Von" liegen
-    (function () {
-        var von = document.getElementById('DatumVon');
-        var bis = document.getElementById('DatumBis');
-        if (!von || !bis) return;
-        function abgleichen() { bis.min = von.value; if (bis.value && bis.value < von.value) bis.value = von.value; }
-        von.addEventListener('change', abgleichen);
-        abgleichen();
-    })();
+    // Datum aus den drei Auswahllisten zusammenbauen und ins hidden field schreiben
+    function updateDate(which) {
+        var w = which.toLowerCase();
+        var day = parseInt(document.getElementById(w + 'Day').value);
+        var month = parseInt(document.getElementById(w + 'Month').value);
+        var year = parseInt(document.getElementById(w + 'Year').value);
+        document.getElementById('Datum' + which).value =
+            year + '-' + String(month).padStart(2, '0') + '-' + String(day).padStart(2, '0');
+    }
+
+    // Beim Seitenaufruf beide hidden fields synchronisieren
+    document.addEventListener('DOMContentLoaded', function () {
+        updateDate('Von');
+        updateDate('Bis');
+    });
 </script>
