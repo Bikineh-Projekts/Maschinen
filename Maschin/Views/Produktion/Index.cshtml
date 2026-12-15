@@ -19,7 +19,13 @@
     var mehrereMaschinen = Model.Laeufe.Select(l => l.MaschinenId).Distinct().Count() > 1;
     string Name(string programm, string maschine) => mehrereMaschinen ? $"{programm} · {maschine}" : programm;
 
-    var analyse = new AnalyseModel { Zeitraum = $"{Model.Von:dd.MM.yyyy} – {Model.Bis:dd.MM.yyyy}" };
+    string MonatText(DateTime d) => d.ToString("MMMM yyyy", de);
+    var filter = ViewBag.FilterView as FilterModelView;
+    var analyse = new AnalyseModel
+    {
+        Zeitraum = (Model.Von.Month == Model.Bis.Month && Model.Von.Year == Model.Bis.Year ? MonatText(Model.Von) : $"{MonatText(Model.Von)} – {MonatText(Model.Bis)}")
+                   + (string.IsNullOrWhiteSpace(filter?.Programm) ? "" : " · Programm " + filter!.Programm)
+    };
     if (Model.HatDaten)
     {
         analyse.Kennzahlen.Add(new Kennzahl { Titel = "Packungen", Wert = Model.Packungen.ToString("N0", de), Hinweis = $"{Model.Laeufe.Count} Produktionsläufe, {Model.Programme.Count} Programme" });
@@ -89,7 +95,7 @@
 
 <h1>Produktion je Programm</h1>
 
-@await Html.PartialAsync("_PartialFilter")
+@await Html.PartialAsync("_MonatsFilter", "Produktion")
 
 @if (ViewBag.Fehler is string fehler)
 {

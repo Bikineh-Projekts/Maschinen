@@ -57,6 +57,21 @@ namespace MaschinenDataein.Helper
             { (4, 100), "4.2 HF Gas duo" },
         };
 
+        /// <summary>
+        /// Alle bekannten Programmnamen der angegebenen Maschinen (ohne leere Namen), alphabetisch –
+        /// je Name die Maschinen, auf denen er vorkommt. Für den Programmfilter.
+        /// </summary>
+        public static List<(string Name, List<long> Maschinen)> NamenFuer(IEnumerable<long> maschinenIds)
+        {
+            var ids = maschinenIds.ToHashSet();
+            return _mapping
+                .Where(e => ids.Contains(e.Key.MaschinenId) && !string.IsNullOrWhiteSpace(e.Value))
+                .GroupBy(e => e.Value.Trim())
+                .Select(g => (Name: g.Key, Maschinen: g.Select(e => e.Key.MaschinenId).Distinct().OrderBy(id => id).ToList()))
+                .OrderBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase)
+                .ToList();
+        }
+
         public static string GetName(long maschinenId, int prnummer)
         {
             return _mapping.TryGetValue((maschinenId, prnummer), out var name)

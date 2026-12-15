@@ -25,6 +25,8 @@ Ziel: ein eigenständiges, ruhiges Erscheinungsbild nach Leitwarten-Prinzip (ang
   Packungen/h, Takte/min, geschätzter Heizenergie, kJ je Packung sowie Temperatur-MSE/RMSE; Zusammenfassung je Programm.
 - **Übersicht mit Messuhren:** Packungen (gegen Planung bzw. Median der letzten 30 Produktionstage) und beide
   Werkzeugtemperaturen (Soll ± 30 K) als Halbkreis-Uhr mit Zonen grün/gelb/rot und kurzer Erklärung darunter.
+- **Produktion und Energie mit Monatsfilter:** Maschine, Programm (separat, nur Programme der gewählten Maschine),
+  Von Monat/Jahr bis Monat/Jahr, Knopf „Nur ein Monat“. Gemeinsames Partial `_MonatsFilter.cshtml`.
 - Leistungstabelle ohne „Tagesz.“ und „Anteil Takte“.
 - Tabellenkopf in Stahlblau mit weißer Schrift, aktiver Reiter in derselben Farbe.
 - Tabellen: ruhige Zebra-Streifen, Werte zentriert unter der Spaltenüberschrift, keine Balken in Tabellen.

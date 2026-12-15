@@ -28,18 +28,19 @@ namespace MaschinenDataein.Controllers
             var gespeichert = SessionHelper.GetCustomObjectFromSession<FilterModelView>(HttpContext.Session, $"{_searchString}{_controllerName}{_actionName}");
             var filter = gespeichert ?? new FilterModelView(_actionName, _controllerName);
 
-            // Ohne gespeicherten Filter: die letzten 7 Tage mit Daten
+            // Auswertung monatlich: Zeitraum immer auf ganze Monate erweitern.
+            // Ohne gespeicherten Filter: der Monat mit den neuesten Daten.
             if (gespeichert is null)
             {
                 var neueste = await _context.Leistungsdaten.AsNoTracking().MaxAsync(x => (DateTime?)x.Timestamp, ct);
-                if (neueste.HasValue)
-                {
-                    filter.DatumBis = neueste.Value.Date;
-                    filter.DatumVon = neueste.Value.Date.AddDays(-6);
-                }
+                if (neueste.HasValue) filter.DatumVon = filter.DatumBis = neueste.Value;
             }
             if (filter.DatumBis < filter.DatumVon) (filter.DatumVon, filter.DatumBis) = (filter.DatumBis, filter.DatumVon);
+            filter.DatumVon = new DateTime(filter.DatumVon.Year, filter.DatumVon.Month, 1);
+            filter.DatumBis = new DateTime(filter.DatumBis.Year, filter.DatumBis.Month, 1).AddMonths(1).AddDays(-1);
             SetViewBagFilter(filter);
+            ViewBag.Programme = ProgrammnamenHelper.NamenFuer(DropDownListHelper.GetAktiveMaschinen(_context).Select(m => m.Id));
+            var programmFilter = string.IsNullOrWhiteSpace(filter.Programm) ? null : filter.Programm.Trim();
 
             var model = new ProduktionModelView { Von = filter.DatumVon.Date, Bis = filter.DatumBis.Date };
 
@@ -167,6 +168,7 @@ namespace MaschinenDataein.Controllers
 
                 model.Laeufe = laeufe
                     .Where(l => l.Packungen > 0 || l.Takte > 0)
+                    .Where(l => programmFilter == null || l.Programm == programmFilter)
                     .OrderByDescending(l => l.Start)
                     .ToList();
 

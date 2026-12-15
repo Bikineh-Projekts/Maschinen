@@ -40,6 +40,8 @@ namespace MaschinenDataein.Controllers
             filter.DatumBis = new DateTime(filter.DatumBis.Year, filter.DatumBis.Month, 1).AddMonths(1).AddDays(-1);
             if (filter.DatumBis < filter.DatumVon) filter.DatumBis = filter.DatumVon.AddMonths(1).AddDays(-1);
             SetViewBagFilter(filter);
+            ViewBag.Programme = ProgrammnamenHelper.NamenFuer(DropDownListHelper.GetAktiveMaschinen(_context).Select(m => m.Id));
+            var programmFilter = string.IsNullOrWhiteSpace(filter.Programm) ? null : filter.Programm.Trim();
 
             var model = new EnergieModelView { Von = filter.DatumVon.Date, Bis = filter.DatumBis.Date };
 
@@ -190,6 +192,7 @@ namespace MaschinenDataein.Controllers
 
                 model.Zeilen = zeilen.Values
                     .Where(z => z.HatTemperatur || z.Takte > 0)
+                    .Where(z => programmFilter == null || z.Programm == programmFilter)
                     .OrderByDescending(z => z.Tag).ThenBy(z => z.Maschine).ThenBy(z => z.Programm)
                     .ToList();
 

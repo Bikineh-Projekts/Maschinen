@@ -32,6 +32,11 @@ namespace MaschinenDataein.Models.ModelView
         public long MaschinenId { get; set; }
 
         /// <summary>
+        /// Programmname für die Filterung (leer = alle Programme). Nur Produktion und Energie.
+        /// </summary>
+        public string? Programm { get; set; }
+
+        /// <summary>
         /// Startdatum für den Filterbereich
         /// </summary>
         public DateTime DatumVon { get; set; }
