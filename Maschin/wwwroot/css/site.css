@@ -13,14 +13,14 @@
 :root {
     color-scheme: light;
 
-    /* Flächen – leicht warmes Grau, wie Papier im Schaltschrank */
-    --md-seite: #efeeea;
-    --md-flaeche: #fbfbf9;
-    --md-flaeche-2: #f4f3ef;
-    --md-flaeche-3: #e8e7e2;
-    --md-rand: #cfcdc5;
-    --md-rand-leise: #e2e0d9;
-    --md-linie-stark: #9e9b91;
+    /* Flächen – kühles Hellgrau */
+    --md-seite: #eef2f6;
+    --md-flaeche: #ffffff;
+    --md-flaeche-2: #f6f8fb;
+    --md-flaeche-3: #ebf0f5;
+    --md-rand: #d5dde6;
+    --md-rand-leise: #e7ecf2;
+    --md-linie-stark: #9aa8b6;
 
     /* Schrift */
     --md-text: #1c1d1f;
@@ -34,7 +34,7 @@
     --md-auf-akzent: #ffffff;
 
     /* Kopfzeile */
-    --md-nav: #fbfbf9;
+    --md-nav: #ffffff;
     --md-nav-text: #4d4f53;
     --md-nav-aktiv: #1c1d1f;
     --md-marke-rot: #c8102e;
@@ -59,7 +59,7 @@
     --viz-7: #6c7fb0;
     --viz-8: #a8514f;
     --viz-weitere: #a4a29a;
-    --viz-raster: #e2e0d9;
+    --viz-raster: #e3e8eb;
     --md-tooltip: #1c1d1ff2;
     --md-tooltip-text: #ffffff;
 
@@ -89,13 +89,13 @@
 @media (prefers-color-scheme: dark) {
     :root:where(:not([data-theme="light"])) {
         color-scheme: dark;
-        --md-seite: #17181a;
-        --md-flaeche: #1f2023;
-        --md-flaeche-2: #242528;
-        --md-flaeche-3: #2b2c30;
-        --md-rand: #3a3b40;
-        --md-rand-leise: #2f3034;
-        --md-linie-stark: #66676d;
+        --md-seite: #0d131a;
+        --md-flaeche: #151d26;
+        --md-flaeche-2: #1a2430;
+        --md-flaeche-3: #202c3a;
+        --md-rand: #2b3a4a;
+        --md-rand-leise: #223040;
+        --md-linie-stark: #4f6275;
         --md-text: #e4e3de;
         --md-text-2: #b3b2ac;
         --md-text-3: #8f8e88;
@@ -103,7 +103,7 @@
         --md-akzent-stark: #b4cde1;
         --md-akzent-hell: #24303a;
         --md-auf-akzent: #111417;
-        --md-nav: #1f2023;
+        --md-nav: #151d26;
         --md-nav-text: #b3b2ac;
         --md-nav-aktiv: #e4e3de;
         --status-gut: #7f9c7a;
@@ -121,7 +121,7 @@
         --viz-7: #97a8d6;
         --viz-8: #cf7b78;
         --viz-weitere: #6b6c70;
-        --viz-raster: #2f3034;
+        --viz-raster: #26323a;
         --md-tooltip: #0e0f10f2;
         --md-tooltip-text: #e4e3de;
         --bs-link-color-rgb: 143, 178, 207;
@@ -131,13 +131,13 @@
 }
 :root[data-theme="dark"] {
     color-scheme: dark;
-    --md-seite: #17181a;
-    --md-flaeche: #1f2023;
-    --md-flaeche-2: #242528;
-    --md-flaeche-3: #2b2c30;
-    --md-rand: #3a3b40;
-    --md-rand-leise: #2f3034;
-    --md-linie-stark: #66676d;
+    --md-seite: #0d131a;
+    --md-flaeche: #151d26;
+    --md-flaeche-2: #1a2430;
+    --md-flaeche-3: #202c3a;
+    --md-rand: #2b3a4a;
+    --md-rand-leise: #223040;
+    --md-linie-stark: #4f6275;
     --md-text: #e4e3de;
     --md-text-2: #b3b2ac;
     --md-text-3: #8f8e88;
@@ -145,7 +145,7 @@
     --md-akzent-stark: #b4cde1;
     --md-akzent-hell: #24303a;
     --md-auf-akzent: #111417;
-    --md-nav: #1f2023;
+    --md-nav: #151d26;
     --md-nav-text: #b3b2ac;
     --md-nav-aktiv: #e4e3de;
     --status-gut: #7f9c7a;
@@ -163,7 +163,7 @@
     --viz-7: #97a8d6;
     --viz-8: #cf7b78;
     --viz-weitere: #6b6c70;
-    --viz-raster: #2f3034;
+    --viz-raster: #26323a;
     --md-tooltip: #0e0f10f2;
     --md-tooltip-text: #e4e3de;
     --bs-link-color-rgb: 143, 178, 207;
