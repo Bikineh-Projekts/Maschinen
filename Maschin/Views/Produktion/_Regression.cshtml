@@ -62,7 +62,7 @@
                                 <title>@g.Programm · @h.ToString("0.0", de) h · @p.ToString("N0", de) Packungen</title>
                             </circle>
                         }
-                        <line class="gerade" x1="@Z(X(von))" y1="@Z(Y(g.A + g.B * von))" x2="@Z(X(bis))" y2="@Z(Y(g.A + g.B * bis))" style="stroke:@farbe" />
+                        @if (g.Aussagekraeftig) {<line class="gerade" x1="@Z(X(von))" y1="@Z(Y(g.A + g.B * von))" x2="@Z(X(bis))" y2="@Z(Y(g.A + g.B * bis))" style="stroke:@farbe" />}
                     </g>
                 }
             </svg>
@@ -74,13 +74,20 @@
                     <li>
                         <span class="legende-punkt" style="background:var(--viz-@(i + 1))"></span>
                         <strong>@g.Programm@(mehrereMaschinen ? " · " + g.Maschine : "")</strong>
-                        <span class="rl-wert"><b>@g.B.ToString("N0", de)</b> Packungen pro Stunde</span>
-                        <span class="rl-wert">@(g.AnlaufMinuten is double m && m >= 1 ? $"Anlauf kostet ≈ {m.ToString("0", de)} min" : "kaum Anlaufverlust")</span>
-                        <span class="rl-sicher @(g.R2 >= 0.9 ? "gut" : g.R2 >= 0.7 ? "mittel" : "schlecht")" title="R² = @g.R2.ToString("0.00", de) aus @g.N Läufen">Verlässlichkeit @g.Verlaesslichkeit</span>
+                        @if (g.Aussagekraeftig)
+                        {
+                            <span class="rl-wert"><b>@g.B.ToString("N0", de)</b> Packungen pro Stunde</span>
+                            <span class="rl-wert">@(g.AnlaufMinuten is double m && m >= 1 ? $"Anlauf kostet ≈ {m.ToString("0", de)} min" : "kaum Anlaufverlust")</span>
+                            <span class="rl-sicher @(g.R2 >= 0.9 ? "gut" : "mittel")" title="R² = @g.R2.ToString("0.00", de) aus @g.N Läufen">Verlässlichkeit @g.Verlaesslichkeit</span>
+                        }
+                        else
+                        {
+                            <span class="rl-wert">Läufe zu unterschiedlich – keine sichere Aussage (@g.N Läufe, R² = @g.R2.ToString("0.00", de))</span>
+                        }
                     </li>
                 }
             </ul>
-            <p class="vorschlag-fuss">Rechnung: lineare Regression Packungen = a + b · Laufzeit (kleinste Quadrate) je Programm; b = Packungen je Stunde, Anlaufverlust = −a / b, Verlässlichkeit aus R² (hoch ≥ 0,9 · mittel ≥ 0,7).</p>
+            <p class="vorschlag-fuss">Rechnung: lineare Regression Packungen = a + b · Laufzeit (kleinste Quadrate) je Programm; b = Packungen je Stunde, Anlaufverlust = −a / b, Verlässlichkeit aus R² (hoch ≥ 0,9 · mittel ≥ 0,7 · unter 0,5 keine Aussage).</p>
         </div>
     </section>
 }

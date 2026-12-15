@@ -78,7 +78,7 @@
             Text = $"Reine Laufzeit {Dauer(Model.Laufstunden)}, im Schnitt {Zahl(Model.PackungenProStunde, "N0")} Packungen pro Stunde über alle Programme."
         });
 
-        var geraden = Model.Geraden.Where(g => g.B > 0).ToList();
+        var geraden = Model.Geraden.Where(g => g.Aussagekraeftig).ToList();
         if (geraden.Count >= 2)
         {
             var schnell = geraden.MaxBy(g => g.B)!;
@@ -91,7 +91,7 @@
                 Text = $"{schnell.Programm} schafft im laufenden Betrieb etwa {schnell.B.ToString("N0", de)} Packungen pro Stunde, {langsam.Programm} nur etwa {langsam.B.ToString("N0", de)}."
             });
         }
-        var anlauf = Model.Geraden.Where(g => g.AnlaufMinuten is double m && m >= 5).MaxBy(g => g.AnlaufMinuten);
+        var anlauf = Model.Geraden.Where(g => g.Aussagekraeftig && g.AnlaufMinuten is double m && m >= 5).MaxBy(g => g.AnlaufMinuten);
         if (anlauf != null)
         {
             var laeufeProTag = (double)anlauf.N / Math.Max(1, tageAnzahl);

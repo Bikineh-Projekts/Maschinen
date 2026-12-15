@@ -1474,3 +1474,4 @@ main table td.mono { white-space: nowrap; }
 .reihenfolge li + li::before { content: "\F138"; font-family: "bootstrap-icons"; position: absolute; left: -.38rem; top: 50%; transform: translate(-50%, -50%); font-size: .65rem; color: var(--md-text-3); }
 .rf-zeit { font-family: var(--md-schrift-mono); font-size: .72rem; color: var(--md-text-3); }
 .rf-temp { font-family: var(--md-schrift-mono); font-size: .8rem; color: var(--viz-2); }
+.vorschlag-kern .mono, .vorschlag-kern strong, .vorschlag-ersparnis { white-space: nowrap; }

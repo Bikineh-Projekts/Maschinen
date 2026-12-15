@@ -237,6 +237,8 @@ namespace MaschinenDataein.Models.ModelView
         public double B { get; set; }
         public double R2 { get; set; }
         public int N => Punkte.Count;
+        /// <summary>Nur dann eine Aussage treffen, wenn die Gerade steigt und die Läufe einigermaßen gleichmäßig sind.</summary>
+        public bool Aussagekraeftig => B > 0 && R2 >= 0.5;
         /// <summary>Verlässlichkeit der Geraden in Worten (aus R²).</summary>
         public string Verlaesslichkeit => R2 >= 0.9 ? "hoch" : R2 >= 0.7 ? "mittel" : "gering";
         /// <summary>Anlaufverlust in Minuten Produktion: −a / b.</summary>
