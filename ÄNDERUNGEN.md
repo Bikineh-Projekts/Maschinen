@@ -21,6 +21,9 @@ Ziel: ein eigenständiges, ruhiges Erscheinungsbild nach Leitwarten-Prinzip (ang
   (115/114,3 °C, 140/139,9 °C, 90/100 °C, 180/179,9 °C). Korrigiert zentral in `Models/Data/TemperaturDaten.cs` (Spaltenzuordnung);
   die Datenbank bleibt unverändert.
 - Energie-Seite monatlich: Filter „Von Monat – Bis Monat“, eine Zeile je Monat, Maschine und Programm, mit Produktionstagen.
+- **Neue Seite „Produktion“** (`/Produktion`): Produktionsläufe je Programm mit Datum, von–bis, Laufzeit, Packungen,
+  Packungen/h, Takte/min, geschätzter Heizenergie, kJ je Packung sowie Temperatur-MSE/RMSE; Zusammenfassung je Programm.
+- Leistungstabelle ohne „Tagesz.“ und „Anteil Takte“.
 - Tabellenkopf in Stahlblau mit weißer Schrift, aktiver Reiter in derselben Farbe.
 - Tabellen: ruhige Zebra-Streifen, Werte zentriert unter der Spaltenüberschrift, keine Balken in Tabellen.
 

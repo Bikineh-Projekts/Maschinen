@@ -21,25 +21,13 @@
                     <th>Zeitstempel</th>
                     <th>Maschine</th>
                     <th>Programm</th>
-                    <th>Tagesz.</th>
                     <th>Takte</th>
                     <th>Packungen</th>
-                    <th>Anteil Takte</th>
                 </tr>
             </thead>
             <tbody>
-                @{
-                    int maxTakte = Model.Any() ? Model.Max(x => x.Maschinentakte) : 1;
-                    if (maxTakte < 1) maxTakte = 1;
-                }
-
                 @foreach (var item in Model)
                 {
-                    int pct = (int)(item.Maschinentakte * 100.0 / maxTakte);
-
-                    // Statusstufe statt Farbwert: Farbe kommt aus dem Farbsystem
-                    string stufe = pct >= 80 ? "gut" : pct >= 40 ? "warnung" : "kritisch";
-
                     <tr>
                         @if (IsShowId)
                         {
@@ -53,16 +41,8 @@
                         <td class="text-center">@(item.Maschine ?? "–")</td>
                         <td>@(string.IsNullOrWhiteSpace(item.Name) ? "–" : item.Name)</td>
 
-                        <td class="text-end">@item.Tagestaktzaehler.ToString("N0")</td>
                         <td class="text-end fw-bold">@item.Maschinentakte.ToString("N0")</td>
                         <td class="text-end">@item.Packungszaehler.ToString("N0")</td>
-
-                        <td>
-                            <div class="leistungs-balken @stufe" title="@pct % der höchsten Taktzahl auf dieser Seite">
-                                <div class="spur"><div class="fuellung" style="width:@(pct)%"></div></div>
-                                <span class="wert">@(pct)%</span>
-                            </div>
-                        </td>
                     </tr>
                 }
             </tbody>

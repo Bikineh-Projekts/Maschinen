@@ -1,0 +1,223 @@
+@using MaschinenDataein.Models.ModelView
+@model ProduktionModelView
+@{
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    ViewData["Title"] = "Produktion";
+    var de = System.Globalization.CultureInfo.GetCultureInfo("de-DE");
+
+    string Zahl(double? wert, string format = "N1") => wert is double w ? w.ToString(format, de) : "–";
+    string Kj(double? wert) => wert is double w ? w.ToString("N0", de) + " kJ" : "–";
+    string Dauer(double stunden)
+    {
+        var ts = TimeSpan.FromHours(stunden);
+        return stunden >= 24 ? $"{(int)ts.TotalHours}:{ts.Minutes:00} h" : $"{ts.Hours}:{ts.Minutes:00} h";
+    }
+    // RMSE: bis 5 K gut, ab 15 K kritisch (gleiche Grenzen wie in der Übersicht)
+    string Stufe(double? rmse) => rmse is double r ? (r >= 15 ? "kritisch" : r >= EnergieAnnahmen.ToleranzK ? "warnung" : "") : "";
+
+    var mehrereMaschinen = Model.Laeufe.Select(l => l.MaschinenId).Distinct().Count() > 1;
+    string Name(string programm, string maschine) => mehrereMaschinen ? $"{programm} · {maschine}" : programm;
+
+    var analyse = new AnalyseModel { Zeitraum = $"{Model.Von:dd.MM.yyyy} – {Model.Bis:dd.MM.yyyy}" };
+    if (Model.HatDaten)
+    {
+        analyse.Kennzahlen.Add(new Kennzahl { Titel = "Packungen", Wert = Model.Packungen.ToString("N0", de), Hinweis = $"{Model.Laeufe.Count} Produktionsläufe, {Model.Programme.Count} Programme" });
+        analyse.Kennzahlen.Add(new Kennzahl { Titel = "Leistung", Wert = Zahl(Model.PackungenProStunde, "N0") + " Pack./h", Hinweis = "Laufzeit " + Dauer(Model.Laufstunden) });
+        analyse.Kennzahlen.Add(new Kennzahl { Titel = "Heizenergie", Wert = Kj(Model.HeizenergieKj), Hinweis = Model.KjJePackung is double kp ? Zahl(kp) + " kJ je Packung" : null });
+        analyse.Kennzahlen.Add(new Kennzahl { Titel = "Temperatur RMSE", Wert = Model.Rmse is double r ? Zahl(r) + " K" : "–", Hinweis = Model.Rmse.HasValue ? "typische Abweichung Ist – Soll" : "keine Temperaturmessung im Zeitraum" });
+
+        var tage = Model.Laeufe.Select(l => l.Start.Date).Distinct().OrderBy(t => t).ToList();
+        analyse.Diagramme.Add(new Diagramm
+        {
+            Titel = "Packungen je Tag",
+            Hinweis = "je Programm",
+            Art = DiagrammArt.Saeulen,
+            Einheit = "Packungen",
+            Breit = true,
+            Beschriftungen = tage.Select(t => t.ToString("ddd dd.MM.", de)).ToList(),
+            Reihen = Model.Programme.Select((p, i) => new Reihe
+            {
+                Name = Name(p.Programm, p.Maschine),
+                Farbe = "viz-" + (i % 8 + 1),
+                Werte = tage.Select(t => (double?)Model.Laeufe.Where(l => l.Start.Date == t && l.Programm == p.Programm && l.Maschine == p.Maschine).Sum(l => l.Packungen)).ToList()
+            }).ToList()
+        });
+
+        var mitLeistung = Model.Programme.Where(p => p.PackungenProStunde.HasValue).OrderByDescending(p => p.PackungenProStunde).ToList();
+        analyse.Diagramme.Add(new Diagramm
+        {
+            Titel = "Leistung je Programm",
+            Hinweis = "Packungen je Laufstunde · mehr ist besser",
+            Art = DiagrammArt.BalkenWaagrecht,
+            Einheit = "Pack./h",
+            Beschriftungen = mitLeistung.Select(p => Name(p.Programm, p.Maschine)).ToList(),
+            Reihen = new List<Reihe> { new() { Name = "Packungen je Stunde", Farbe = "viz-1", Werte = mitLeistung.Select(p => (double?)Math.Round(p.PackungenProStunde!.Value)).ToList() } }
+        });
+
+        var mitEnergie = Model.Programme.Where(p => p.KjJePackung.HasValue).OrderBy(p => p.KjJePackung).ToList();
+        analyse.Diagramme.Add(new Diagramm
+        {
+            Titel = "Energie je Packung",
+            Hinweis = "kJ · weniger ist besser",
+            Art = DiagrammArt.BalkenWaagrecht,
+            Einheit = "kJ",
+            Beschriftungen = mitEnergie.Select(p => Name(p.Programm, p.Maschine)).ToList(),
+            Reihen = new List<Reihe> { new() { Name = "kJ je Packung", Farbe = "viz-3", Werte = mitEnergie.Select(p => (double?)Math.Round(p.KjJePackung!.Value, 1)).ToList() } }
+        });
+
+        var mitMse = Model.Programme.Where(p => p.Messwerte > 0).ToList();
+        if (mitMse.Count > 0)
+        {
+            analyse.Diagramme.Add(new Diagramm
+            {
+                Titel = "Temperatur-MSE je Programm",
+                Hinweis = "K² · Ist – Soll quadriert · weniger ist besser",
+                Art = DiagrammArt.BalkenWaagrecht,
+                Einheit = "K²",
+                Breit = true,
+                Beschriftungen = mitMse.Select(p => Name(p.Programm, p.Maschine)).ToList(),
+                Reihen = new List<Reihe>
+                {
+                    new() { Name = "Formwerkzeug", Farbe = "viz-1", Werte = mitMse.Select(p => (double?)Math.Round(p.Mse1 ?? 0, 1)).ToList() },
+                    new() { Name = "Siegelwerkzeug", Farbe = "viz-2", Werte = mitMse.Select(p => (double?)Math.Round(p.Mse2 ?? 0, 1)).ToList() }
+                }
+            });
+        }
+    }
+}
+
+<h1>Produktion je Programm</h1>
+
+@await Html.PartialAsync("_PartialFilter")
+
+@if (ViewBag.Fehler is string fehler)
+{
+    <div class="alert alert-danger">@fehler</div>
+}
+
+@if (!Model.HatDaten)
+{
+    @await Html.PartialAsync("_LeerHinweis", true)
+    if (Model.LetzteDaten is DateTime letzte)
+    {
+        <p class="text-muted mt-2">Die neuesten Produktionsdaten stammen vom <span class="mono">@letzte.ToString("dd.MM.yyyy", de)</span> – Zeitraum entsprechend wählen.</p>
+    }
+}
+else
+{
+    <p class="seiten-einleitung">
+        Welches Programm wann lief, wie viel es produziert hat, wie schnell und mit wie viel Heizenergie – und wie genau die Temperaturen gehalten wurden.
+        Ein <strong>Produktionslauf</strong> endet bei Programmwechsel, Tageswechsel oder einer Pause über @ProduktionsLauf.NeuerLaufNachMinuten.ToString("0", de) Min.
+    </p>
+
+    @await Html.PartialAsync("_Analyse", analyse)
+
+    <h2 class="abschnitt mt-4">Programme im Zeitraum</h2>
+    <div class="tabelle-karte mb-4">
+        <div class="table-responsive">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Programm</th>
+                        <th>Maschine</th>
+                        <th>Läufe</th>
+                        <th>Tage</th>
+                        <th>Erster Start – letztes Ende</th>
+                        <th>Laufzeit</th>
+                        <th>Packungen</th>
+                        <th>Pack./h</th>
+                        <th>Heizenergie</th>
+                        <th>kJ / Packung</th>
+                        <th>MSE Form</th>
+                        <th>MSE Siegel</th>
+                        <th>RMSE</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var p in Model.Programme)
+                    {
+                        <tr>
+                            <td class="fw-semibold">@p.Programm</td>
+                            <td>@p.Maschine</td>
+                            <td class="mono">@p.Laeufe</td>
+                            <td class="mono">@p.Tage</td>
+                            <td class="mono">@p.ErsterStart.ToString("dd.MM. HH:mm", de) – @p.LetztesEnde.ToString("dd.MM. HH:mm", de)</td>
+                            <td class="mono">@Dauer(p.Laufstunden)</td>
+                            <td class="mono fw-semibold">@p.Packungen.ToString("N0", de)</td>
+                            <td class="mono">@Zahl(p.PackungenProStunde, "N0")</td>
+                            <td class="mono @(p.EnergieGeschaetzt ? "geschaetzt" : "")">@(p.EnergieGeschaetzt ? "≈ " : "")@Kj(p.HeizenergieKj)</td>
+                            <td class="mono">@Zahl(p.KjJePackung)</td>
+                            <td class="mono">@(p.Mse1.HasValue ? Zahl(p.Mse1) + " K²" : "–")</td>
+                            <td class="mono">@(p.Mse2.HasValue ? Zahl(p.Mse2) + " K²" : "–")</td>
+                            <td class="mono"><span class="abw @Stufe(p.Rmse)">@(p.Rmse.HasValue ? Zahl(p.Rmse) + " K" : "–")</span></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <h2 class="abschnitt">Produktionsläufe</h2>
+    <div class="tabelle-karte mb-4">
+        <div class="table-responsive">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Datum</th>
+                        <th>Von</th>
+                        <th>Bis</th>
+                        <th>Maschine</th>
+                        <th>Programm</th>
+                        <th>Laufzeit</th>
+                        <th>Packungen</th>
+                        <th>Takte/min</th>
+                        <th>Pack./h</th>
+                        <th>Heizenergie</th>
+                        <th>kJ / Packung</th>
+                        <th>Abweichung Form / Siegel</th>
+                        <th>RMSE</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var l in Model.Laeufe)
+                    {
+                        <tr>
+                            <td class="mono">@l.Start.ToString("ddd dd.MM.yyyy", de)</td>
+                            <td class="mono">@l.Start.ToString("HH:mm", de)</td>
+                            <td class="mono">@l.Ende.ToString("HH:mm", de)</td>
+                            <td>@l.Maschine</td>
+                            <td class="fw-semibold">@l.Programm</td>
+                            <td class="mono">@(l.LaufSekunden > 0 ? Dauer(l.Laufstunden) : "–")</td>
+                            <td class="mono fw-semibold">@l.Packungen.ToString("N0", de)</td>
+                            <td class="mono">@Zahl(l.TakteProMinute)</td>
+                            <td class="mono">@Zahl(l.PackungenProStunde, "N0")</td>
+                            <td class="mono @(l.TemperaturGeschaetzt ? "geschaetzt" : "")">@(l.HeizenergieKj is double e && e > 0 ? (l.TemperaturGeschaetzt ? "≈ " : "") + Kj(e) : "–")</td>
+                            <td class="mono">@Zahl(l.KjJePackung)</td>
+                            <td class="mono">@(l.HatTemperatur ? $"{Zahl(l.Bias1)} / {Zahl(l.Bias2)} K" : "–")</td>
+                            <td class="mono"><span class="abw @Stufe(l.Rmse)">@(l.Rmse.HasValue ? Zahl(l.Rmse) + " K" : "–")</span></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <section class="rechenweg">
+        <h2 class="abschnitt">So lesen</h2>
+        <div class="rechenweg-inhalt">
+            <div>
+                <h3>Leistung</h3>
+                <p><strong>Pack./h</strong> = Packungen ÷ reine Laufzeit. Laufzeit zählt nur, solange getaktet wird – Pausen über @EnergieAnnahmen.MaxLueckeMinuten.ToString("0", de) Min. sind Stillstand.</p>
+            </div>
+            <div>
+                <h3>Energie</h3>
+                <p>Heizleistung aus der Werkzeugtemperatur × Laufzeit, wie auf der Seite <a asp-controller="Energie" asp-action="Index">Energie</a>. <span class="geschaetzt">≈</span> = im Lauf keine Temperatur gemessen, Mittelwert der Maschine verwendet.</p>
+            </div>
+            <div>
+                <h3>MSE und RMSE</h3>
+                <p class="formel">MSE = Ø (Ist − Soll)² &nbsp;·&nbsp; RMSE = √MSE</p>
+                <p>MSE bestraft große Ausreißer stark. RMSE ist die typische Abweichung in Kelvin: bis @EnergieAnnahmen.ToleranzK.ToString("0", de) K gut, ab 15 K kritisch.</p>
+            </div>
+        </div>
+    </section>
+}

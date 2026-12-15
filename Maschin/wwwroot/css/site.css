@@ -326,7 +326,7 @@ a { text-underline-offset: .18em; }
 
 .menue-knopf { display: none; }
 
-@media (max-width: 1199.98px) {
+@media (max-width: 1299.98px) {
     .kopf-innen { flex-wrap: wrap; gap: 0 1rem; padding: 0 1rem; }
     .marke { min-height: 3.2rem; }
     .menue-knopf {
@@ -1085,7 +1085,7 @@ main .hf-badge { border-radius: var(--md-radius) !important; }
 /* ==========================================================================
    Smartphone & Tablet: Tabellen unter 768 px als Karten
    ========================================================================== */
-@media (min-width: 1200px) and (max-width: 1439.98px) {
+@media (min-width: 1300px) and (max-width: 1499.98px) {
     .hauptnav ul { gap: .85rem; }
     .hauptnav a { font-size: .9rem; }
     .kopf-innen { gap: 1.5rem; }
