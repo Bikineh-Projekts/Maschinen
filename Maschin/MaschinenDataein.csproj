@@ -13,8 +13,9 @@
     <PackageReference Include="X.PagedList.Mvc.Core" Version="10.0.3" />
   </ItemGroup>
 
-  <!-- Temperaturdaten der Masterarbeit für den einmaligen Import (Helper/TemperaturImport.cs) -->
+  <!-- Datenbankschema (Helper/DatenbankSchema.cs) und Temperaturdaten der Masterarbeit (Helper/TemperaturImport.cs) -->
   <ItemGroup>
+    <None Update="Datenbank\**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Update="Daten\**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 

@@ -1,4 +1,4 @@
-﻿@using MaschinenDataein.Helper
+@using MaschinenDataein.Helper
 @using MaschinenDataein.Models.ModelView
 @using MaschinenDataein.Models.PaginatedModel
 @model List<TemperaturdatenModelView>
@@ -7,11 +7,10 @@
     bool IsShowId = Convert.ToBoolean(ViewData["IsShowId"]);
     var paginatedListItem = ViewData["PaginatedListItem"] as PaginatedListItem;
 
-    // REGEL (siehe SiteHelper): NUR Isstemp2 ÷ 10, alle anderen unverändert
     string Temp(decimal grad) => SiteHelper.Text(grad) + " °C";
     // Fühler liefert nicht (Rohwert 10000) oder Sollwert beim Programmwechsel → "–"
-    string Ist(int roh, bool teilen) => SiteHelper.IstGueltig(roh) ? Temp(teilen ? SiteHelper.Isstemp2(roh) : SiteHelper.Temperatur(roh)) : "–";
-    string Soll(int roh) => SiteHelper.SollGueltig(roh) ? Temp(SiteHelper.Temperatur(roh)) : "–";
+    string Ist(int roh) => SiteHelper.IstGueltig(roh) ? Temp(SiteHelper.Grad(roh)) : "–";
+    string Soll(int roh) => SiteHelper.SollGueltig(roh) ? Temp(SiteHelper.Grad(roh)) : "–";
 }
 
 @if (Model != null && Model.Count > 0)
@@ -48,9 +47,9 @@
                             <td>@(TemperaturDaten.Maschine ?? "–")</td>
                             <td>@(string.IsNullOrWhiteSpace(TemperaturDaten.Name) ? "–" : TemperaturDaten.Name)</td>
                             <td class="text-end text-muted">@Soll(TemperaturDaten.Solltemp1)</td>
-                            <td class="text-end fw-semibold">@Ist(TemperaturDaten.Isstemp1, false)</td>
+                            <td class="text-end fw-semibold">@Ist(TemperaturDaten.Isstemp1)</td>
                             <td class="text-end text-muted">@Soll(TemperaturDaten.Solltemp2)</td>
-                            <td class="text-end fw-semibold">@Ist(TemperaturDaten.Isstemp2, true)</td>
+                            <td class="text-end fw-semibold">@Ist(TemperaturDaten.Isstemp2)</td>
                         </tr>
                     }
                 </tbody>

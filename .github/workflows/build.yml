@@ -1,21 +1,65 @@
-name: Build
+name: Build und Test
 
-# Prüft bei jedem Push und Pull Request, ob die Anwendung kompiliert (inkl. aller Razor-Views).
+# Bei jedem Push: kompilieren (inkl. Razor-Views), dann die Anwendung mit einer leeren PostgreSQL-Datenbank starten
+# (Tabellen legt sie selbst an), Testdaten einspielen und alle Seiten auf Desktop und Handy aufrufen.
 on:
   push:
-    branches: [main, gestaltung-leitwarte]
   pull_request:
   workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: app
+          POSTGRES_DB: Maschinendaten
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      ConnectionStrings__DefaultConnection: "Host=localhost;Port=5432;Database=Maschinendaten;Username=app;Password=app"
+      Verwaltung__Passwort: "test"
+      PGPASSWORD: app
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '8.0.x'
-      - name: Restore
-        run: dotnet restore Maschin/MaschinenDataein.csproj
       - name: Build
-        run: dotnet build Maschin/MaschinenDataein.csproj --no-restore -c Release
+        run: dotnet build Maschin/MaschinenDataein.csproj -c Release
+
+      - name: Anwendung starten (legt das Schema an, importiert die Temperaturdaten)
+        working-directory: Maschin
+        run: |
+          nohup dotnet run -c Release --no-build --urls http://localhost:5000 > ../app.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://localhost:5000/health && break; sleep 2; done
+          for i in $(seq 1 60); do
+            n=$(psql -h localhost -U app -d Maschinendaten -tAc 'select count(*) from "Temperaturdaten"' || echo 0)
+            [ "$n" -gt 400000 ] && break; sleep 3
+          done
+          echo "Temperaturdaten: $n"
+
+      - name: Testdaten (Leistungsdaten) einspielen
+        run: |
+          python3 .github/test/testdaten.py > leistung.csv
+          psql -h localhost -U app -d Maschinendaten -c "\copy \"Leistungsdaten\"(\"Timestamp\",\"MaschinenId\",\"PRnummer\",\"Tagestaktzaehler\",\"Packungszaeler\",\"Maschinentakte\") from 'leistung.csv' csv"
+
+      - name: Alle Seiten prüfen
+        run: |
+          pip install -q playwright && python3 -m playwright install --with-deps chromium > /dev/null
+          mkdir -p bilder
+          python3 .github/test/seiten.py
+
+      - name: Protokoll
+        if: always()
+        run: grep -E "fail|Fehler|Exception|error" app.log | head -50 || true
+
+      - name: Bildschirmfotos
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bildschirmfotos
+          path: bilder/

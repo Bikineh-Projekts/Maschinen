@@ -166,8 +166,6 @@ else
                         <tbody>
                             @foreach (var p in Model.Programme)
                             {
-                                var form = p.Messwerte > 0 ? p.Ist1 : p.ErsatzIst1;
-                                var siegel = p.Messwerte > 0 ? p.Ist2 : p.ErsatzIst2;
                                 <tr>
                                     <td class="fw-semibold">@p.Programm</td>
                                     <td>@p.Maschine</td>
@@ -176,8 +174,8 @@ else
                                     <td class="mono fw-semibold">@KwhText(p.HeizenergieKj, "N1")</td>
                                     <td class="mono">@Euro(p.HeizenergieKj)</td>
                                     <td class="mono">@Je1000(p.KjJePackung)</td>
-                                    <td class="mono @(p.Messwerte > 0 ? "" : "geschaetzt")">
-                                        @(form is double f && siegel is double s ? $"{(p.Messwerte > 0 ? "" : "≈ ")}{f.ToString("0", de)} / {s.ToString("0", de)} °C" : "–")
+                                    <td class="mono @(p.Gemessen ? "" : "geschaetzt")">
+                                        @(p.Form is double f && p.Siegel is double sg ? $"{(p.Gemessen ? "" : "≈ ")}{f.ToString("0", de)} / {sg.ToString("0", de)} °C" : "–")
                                     </td>
                                 </tr>
                             }

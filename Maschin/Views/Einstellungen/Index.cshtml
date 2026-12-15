@@ -1,0 +1,196 @@
+@model EinstellungenModelView
+@{
+    ViewData["Title"] = "Einstellungen";
+    var de = System.Globalization.CultureInfo.GetCultureInfo("de-DE");
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+    var gesperrt = !Model.Freigeschaltet;
+    var programmMaschine = Model.Maschinen.FirstOrDefault(m => m.Maschine.Id == Model.ProgrammMaschine)?.Maschine;
+}
+
+<h1>Einstellungen</h1>
+<p class="seiten-einleitung">
+    Maschinen und Programme verwalten. Eine neue Maschine erscheint in allen Seiten, sobald sie hier angelegt und aktiv ist.
+</p>
+
+@if (ViewBag.Meldung is string meldung)
+{
+    <div class="alert alert-success">@meldung</div>
+}
+@if (ViewBag.Fehler is string fehler)
+{
+    <div class="alert alert-danger">@fehler</div>
+}
+
+@* Freischalten *@
+<div class="einstellungen-schloss mb-4">
+    @if (!Model.PasswortKonfiguriert)
+    {
+        <p class="mb-0"><i class="bi bi-lock" aria-hidden="true"></i> Nur lesen. Zum Bearbeiten ein Passwort in der Konfiguration setzen:
+            <code>Verwaltung:Passwort</code> in <code>appsettings.json</code> oder Umgebungsvariable <code>Verwaltung__Passwort</code> (z. B. bei Render).</p>
+    }
+    else if (Model.Freigeschaltet)
+    {
+        <form asp-action="Abmelden" method="post" class="d-flex align-items-center gap-3">
+            <span><i class="bi bi-unlock" aria-hidden="true"></i> Bearbeiten ist freigeschaltet.</span>
+            <button type="submit" class="btn btn-outline-secondary btn-sm">Sperren</button>
+        </form>
+    }
+    else
+    {
+        <form asp-action="Anmelden" method="post" class="d-flex flex-wrap align-items-center gap-2">
+            <label for="passwort"><i class="bi bi-lock" aria-hidden="true"></i> Zum Bearbeiten freischalten:</label>
+            <input type="password" id="passwort" name="passwort" class="form-control form-control-sm" style="max-width: 14rem" autocomplete="current-password" required />
+            <button type="submit" class="btn btn-primary btn-sm">Freischalten</button>
+        </form>
+    }
+</div>
+
+@* ── Maschinen ── *@
+<h2 class="abschnitt">Maschinen</h2>
+<div class="tabelle-karte mb-3">
+    <div class="table-responsive">
+        <table class="table">
+            <thead>
+                <tr><th>Id</th><th>Bezeichnung</th><th>IP-Adresse</th><th>Aktiv</th><th>Letzte Daten</th><th>Programme</th><th></th></tr>
+            </thead>
+            <tbody>
+                @foreach (var z in Model.Maschinen)
+                {
+                    <tr>
+                        <td class="mono">@z.Maschine.Id</td>
+                        <td class="fw-semibold">@z.Maschine.Bezeichnung</td>
+                        <td class="mono">@(string.IsNullOrWhiteSpace(z.Maschine.IpAdresse) ? "–" : z.Maschine.IpAdresse)</td>
+                        <td>@(z.Maschine.Aktiv ? "ja" : "nein")</td>
+                        <td class="mono">@(z.LetzteDaten?.ToString("dd.MM.yyyy HH:mm", de) ?? "noch keine")</td>
+                        <td class="mono"><a asp-action="Index" asp-route-maschine="@z.Maschine.Id" asp-fragment="programme">@z.Programme</a></td>
+                        <td><a asp-action="Index" asp-route-bearbeiten="@z.Maschine.Id" asp-route-maschine="@z.Maschine.Id" asp-fragment="maschine-formular">Bearbeiten</a></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<form asp-action="MaschineSpeichern" method="post" class="einstellungen-formular mb-2" id="maschine-formular">
+    <h3>@(Model.FormularNeu ? "Neue Maschine" : $"Maschine {Model.Formular.Id} bearbeiten")</h3>
+    <input type="hidden" name="neu" value="@(Model.FormularNeu ? "true" : "false")" />
+    <fieldset disabled="@gesperrt">
+        <div class="einstellungen-felder">
+            <label>Id
+                <input type="number" name="id" min="1" value="@Model.Formular.Id" readonly="@(!Model.FormularNeu)" class="form-control" required />
+                <small>wie MaschinenId in den Messdaten</small>
+            </label>
+            <label>Bezeichnung
+                <input type="text" name="bezeichnung" maxlength="200" value="@Model.Formular.Bezeichnung" class="form-control" placeholder="z. B. Maschine-03" required />
+            </label>
+            <label>IP-Adresse der Steuerung
+                <input type="text" name="ipAdresse" maxlength="50" value="@Model.Formular.IpAdresse" class="form-control" placeholder="z. B. 192.168.0.13" />
+            </label>
+            <label class="einstellungen-haken">
+                <input type="checkbox" name="aktiv" value="true" checked="@Model.Formular.Aktiv" /> Aktiv
+            </label>
+        </div>
+        <div class="d-flex gap-2 mt-2">
+            <button type="submit" class="btn btn-primary">Speichern</button>
+            @if (!Model.FormularNeu)
+            {
+                <a class="btn btn-outline-secondary" asp-action="Index" asp-route-maschine="@Model.ProgrammMaschine">Neue Maschine anlegen</a>
+            }
+        </div>
+    </fieldset>
+</form>
+
+<details class="fachdetails">
+    <summary>So kommt eine neue Maschine dazu</summary>
+    <div class="fachdetails-inhalt">
+        <ol class="mb-0">
+            <li>Die Steuerung (S7) in der OPC-Anbindung (z. B. Softing dataFEED) mit ihrer IP-Adresse verbinden.</li>
+            <li>Die OPC-Anbindung schreibt die Messdaten in dieselben Tabellen dieser Datenbank – mit einer neuen <strong>MaschinenId</strong>.</li>
+            <li>Hier eine Maschine mit genau dieser Id anlegen und „Aktiv“ setzen.</li>
+            <li>Unten die Programmnummern der Steuerung mit Namen eintragen.</li>
+        </ol>
+    </div>
+</details>
+
+@* ── Programme ── *@
+<h2 class="abschnitt mt-4" id="programme">Programme</h2>
+@if (Model.Maschinen.Count == 0)
+{
+    <p class="text-muted">Zuerst eine Maschine anlegen.</p>
+}
+else
+{
+    <nav class="einstellungen-reiter mb-2" aria-label="Maschine wählen">
+        @foreach (var z in Model.Maschinen)
+        {
+            <a asp-action="Index" asp-route-maschine="@z.Maschine.Id" asp-fragment="programme"
+               aria-current="@(z.Maschine.Id == Model.ProgrammMaschine ? "page" : "false")">@z.Maschine.Bezeichnung</a>
+        }
+    </nav>
+
+    <div class="tabelle-karte mb-3">
+        <div class="table-responsive">
+            <table class="table">
+                <thead>
+                    <tr><th>Nr.</th><th>Name</th><th>Soll Form</th><th>Soll Siegel</th><th></th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var p in Model.Programme)
+                    {
+                        <tr>
+                            <td class="mono">@p.PRnummer</td>
+                            <td class="fw-semibold">@p.Name</td>
+                            <td class="mono">@(p.SollForm is decimal f ? f.ToString("0.#", de) + " °C" : "–")</td>
+                            <td class="mono">@(p.SollSiegel is decimal s ? s.ToString("0.#", de) + " °C" : "–")</td>
+                            <td class="text-nowrap">
+                                <a asp-action="Index" asp-route-maschine="@p.MaschinenId" asp-route-programm="@p.PRnummer" asp-fragment="programm-formular">Bearbeiten</a>
+                                @if (!gesperrt)
+                                {
+                                    <form asp-action="ProgrammLoeschen" method="post" class="d-inline ms-2" onsubmit="return confirm('Programm @p.PRnummer löschen?');">
+                                        <input type="hidden" name="maschinenId" value="@p.MaschinenId" />
+                                        <input type="hidden" name="prnummer" value="@p.PRnummer" />
+                                        <button type="submit" class="btn btn-link btn-sm p-0 text-danger">Löschen</button>
+                                    </form>
+                                }
+                            </td>
+                        </tr>
+                    }
+                    @if (Model.Programme.Count == 0)
+                    {
+                        <tr><td colspan="5" class="text-muted">Noch keine Programme – unbekannte Nummern erscheinen als „Programm 12“.</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <form asp-action="ProgrammSpeichern" method="post" class="einstellungen-formular" id="programm-formular">
+        <h3>@(Model.ProgrammNeu ? $"Neues Programm für {programmMaschine?.Bezeichnung}" : $"Programm {Model.ProgrammFormular.PRnummer} bearbeiten")</h3>
+        <input type="hidden" name="maschinenId" value="@Model.ProgrammMaschine" />
+        <input type="hidden" name="neu" value="@(Model.ProgrammNeu ? "true" : "false")" />
+        <fieldset disabled="@gesperrt">
+            <div class="einstellungen-felder">
+                <label>Programmnummer
+                    <input type="number" name="prnummer" min="0" value="@(Model.ProgrammNeu ? "" : Model.ProgrammFormular.PRnummer.ToString())" readonly="@(!Model.ProgrammNeu)" class="form-control" required />
+                </label>
+                <label>Name
+                    <input type="text" name="name" maxlength="100" value="@Model.ProgrammFormular.Name" class="form-control" placeholder="z. B. 3.2 VAC" required />
+                </label>
+                <label>Soll Form (°C)
+                    <input type="number" name="sollForm" min="20" max="260" step="0.1" value="@Model.ProgrammFormular.SollForm?.ToString(inv)" class="form-control" />
+                </label>
+                <label>Soll Siegel (°C)
+                    <input type="number" name="sollSiegel" min="20" max="260" step="0.1" value="@Model.ProgrammFormular.SollSiegel?.ToString(inv)" class="form-control" />
+                </label>
+            </div>
+            <p class="ev-hinweis mt-1 mb-2">Solltemperaturen sind optional – sie werden nur genutzt, wenn keine Temperaturdaten vorliegen (Reihenfolge-Vorschlag).</p>
+            <div class="d-flex gap-2">
+                <button type="submit" class="btn btn-primary">Speichern</button>
+                @if (!Model.ProgrammNeu)
+                {
+                    <a class="btn btn-outline-secondary" asp-action="Index" asp-route-maschine="@Model.ProgrammMaschine" asp-fragment="programm-formular">Neues Programm</a>
+                }
+            </div>
+        </fieldset>
+    </form>
+}

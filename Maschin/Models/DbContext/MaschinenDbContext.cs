@@ -1,4 +1,4 @@
-﻿using MaschinenDataein.Models.Data;
+using MaschinenDataein.Models.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -13,6 +13,7 @@ namespace MaschinenDataein.Models
 
         // ── Stammdaten ──
         public DbSet<Maschine> Maschinen { get; set; } = null!;
+        public DbSet<Programm> Programme { get; set; } = null!;
         public DbSet<ZustandsMeldung> Zustandsmeldung { get; set; } = null!;
         public DbSet<StoerungsMeldung> Stoerungsmeldung { get; set; } = null!;
 
@@ -37,6 +38,9 @@ namespace MaschinenDataein.Models
 
             // ───────────── Stammdaten ─────────────
             modelBuilder.Entity<Maschine>().ToTable("maschinen");
+            modelBuilder.Entity<Programm>().HasKey(p => new { p.MaschinenId, p.PRnummer });
+            modelBuilder.Entity<Programm>().Property(p => p.SollForm).HasColumnType("numeric(5,1)");
+            modelBuilder.Entity<Programm>().Property(p => p.SollSiegel).HasColumnType("numeric(5,1)");
 
             // ───────────── Messdaten → Maschine ─────────────
             MitMaschine(modelBuilder.Entity<Leistungsdaten>());

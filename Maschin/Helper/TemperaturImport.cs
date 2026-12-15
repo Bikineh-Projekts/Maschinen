@@ -12,14 +12,13 @@ namespace MaschinenDataein.Helper
     /// Quelle: Daten/Temperaturdaten_10s.csv.gz – Originaldaten (1 s) auf einen Wert je Maschine und 10 s ausgedünnt.
     ///
     /// Läuft kurz nach dem Start im Hintergrund und nur, wenn die Tabelle noch weniger als 100.000 Zeilen hat.
+    /// Abschalten (z. B. für eine Datenbank nur mit eigenen Maschinen): appsettings „Masterarbeit:TemperaturImport“ = false.
     /// Zeilen, die zeitlich in bereits vorhandene Daten einer Maschine fallen, werden übersprungen (keine Doppelten).
     /// Rückgängig machen (SQL): DELETE FROM "Temperaturdaten" WHERE "Id" > (Id-Grenze im Log).
     /// </summary>
     public class TemperaturImport : BackgroundService
     {
         private const int Schwelle = 100_000;
-        /// <summary>Letzter Stand des Imports – abrufbar unter /Home/ImportStatus (ohne Zugangsdaten).</summary>
-        public static string Status { get; private set; } = "noch nicht gestartet";
         private readonly IServiceProvider _dienste;
         private readonly ILogger<TemperaturImport> _logger;
         private readonly IWebHostEnvironment _umgebung;
@@ -34,8 +33,7 @@ namespace MaschinenDataein.Helper
         protected override async Task ExecuteAsync(CancellationToken ct)
         {
             var datei = Path.Combine(_umgebung.ContentRootPath, "Daten", "Temperaturdaten_10s.csv.gz");
-            if (!File.Exists(datei)) { Status = "Datei fehlt: " + datei; return; }
-            Status = "wartet auf Start";
+            if (!File.Exists(datei)) return;
 
             try
             {
@@ -44,10 +42,12 @@ namespace MaschinenDataein.Helper
                 using var scope = _dienste.CreateScope();
                 var db = scope.ServiceProvider.GetRequiredService<MaschinenDbContext>();
 
+                // Nur für die Maschinen der Masterarbeit (Id 1 und 2)
+                if (await db.Maschinen.CountAsync(m => m.Id == 1 || m.Id == 2, ct) < 2) return;
+
                 var anzahl = await db.Temperaturdaten.LongCountAsync(ct);
                 if (anzahl >= Schwelle)
                 {
-                    Status = $"übersprungen: Tabelle hat bereits {anzahl} Zeilen";
                     _logger.LogInformation("Temperatur-Import übersprungen: Tabelle hat bereits {Anzahl} Zeilen.", anzahl);
                     return;
                 }
@@ -63,7 +63,6 @@ namespace MaschinenDataein.Helper
                 if (verbindung.State != System.Data.ConnectionState.Open) await verbindung.OpenAsync(ct);
 
                 long eingefuegt = 0;
-                Status = $"läuft (vorher {anzahl} Zeilen, max Id {maxId})";
                 await using (var schreiber = await verbindung.BeginBinaryImportAsync(
                     "COPY \"Temperaturdaten\" (\"Id\", \"Timestamp\", \"MaschinenId\", \"PRnummer\", \"Solltemp1\", \"Isstemp1\", \"Solltemp2\", \"Isstemp2\") FROM STDIN (FORMAT BINARY)", ct))
                 {
@@ -100,18 +99,14 @@ namespace MaschinenDataein.Helper
                     await befehl.ExecuteScalarAsync(ct);
                 }
                 catch (Exception ex) { _logger.LogInformation("Keine Sequenz an Temperaturdaten.Id: {Meldung}", ex.Message); }
-
-                Status = $"fertig: {eingefuegt} Zeilen eingefügt, neue Ids > {maxId} ({DateTime.Now:dd.MM.yyyy HH:mm})";
                 _logger.LogInformation("Temperatur-Import fertig: {Anzahl} Zeilen eingefügt (neue Ids > {MaxId}).", eingefuegt, maxId);
             }
             catch (OperationCanceledException)
             {
-                Status = "abgebrochen (Anwendung beendet)";
                 // Anwendung wird beendet – Import beim nächsten Start erneut (COPY ist atomar)
             }
             catch (Exception ex)
             {
-                Status = "Fehler: " + ex.GetType().Name + ": " + ex.Message + (ex.InnerException != null ? " | " + ex.InnerException.Message : "");
                 _logger.LogError(ex, "Temperatur-Import fehlgeschlagen.");
             }
         }

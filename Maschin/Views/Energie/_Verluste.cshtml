@@ -65,8 +65,8 @@
                 // Bis 6 Monate je Monat und Maschine, darüber nur je Maschine – sonst wird die Grafik zu lang
                 var monate = Model.JeMonat.Keys.Select(k => k.Monat).Distinct().Count();
                 var zeilen = monate <= 6
-                    ? Model.JeMonat.Select(x => (Text: (monate > 1 ? x.Key.Monat.ToString("MMM yy", de) + " · " : "") + x.Key.Maschine.Replace("Maschine-", "M"), x.Key.Maschine, x.Value.Produktion, x.Value.Stillstand)).ToList()
-                    : Model.JeMonat.GroupBy(x => x.Key.Maschine).Select(g => (Text: g.Key.Replace("Maschine-", "M"), Maschine: g.Key, Produktion: g.Sum(x => x.Value.Produktion), Stillstand: g.Sum(x => x.Value.Stillstand))).ToList();
+                    ? Model.JeMonat.Select(x => (Text: (monate > 1 ? x.Key.Monat.ToString("MMM yy", de) + " · " : "") + x.Key.Maschine, x.Key.Maschine, x.Value.Produktion, x.Value.Stillstand)).ToList()
+                    : Model.JeMonat.GroupBy(x => x.Key.Maschine).Select(g => (Text: g.Key, Maschine: g.Key, Produktion: g.Sum(x => x.Value.Produktion), Stillstand: g.Sum(x => x.Value.Stillstand))).ToList();
                 var max = Math.Max(0.1, zeilen.Max(v => v.Produktion + v.Stillstand));
                 <div class="ev-karte">
                     <h3>Heizzeit: produziert oder nur warm?</h3>
@@ -96,7 +96,7 @@
             <summary>So gerechnet <small>– für Fachleute</small></summary>
             <div class="fachdetails-inhalt small">
                 Stillstand = Lücke über @EnergieAnnahmen.MaxLueckeMinuten.ToString("0", de) min zwischen zwei Takten am selben Tag (über @EnergieAnnahmen.MaxStillstandMinuten.ToString("0", de) min nicht gezählt: Maschine vermutlich aus).
-                Warmhalten = Heizleistung wie oben bei der mittleren Ist-Temperatur der Maschine (≈ @Z(Model.Stillstaende.Count > 0 ? Model.Stillstaende.Average(s => s.WarmhalteKw) : 0, "0.0") kW).
+                Warmhalten = Heizleistung bei der mittleren Ist-Temperatur der Maschine (≈ @Z(Model.Stillstaende.Count > 0 ? Model.Stillstaende.Average(s => s.WarmhalteKw) : 0, "0.0") kW).
                 Standby: beide Werkzeuge @EnergieAnnahmen.StandbyAbsenkungK.ToString("0", de) K tiefer ab Minute @EnergieAnnahmen.StandbyNachMinuten.ToString("0", de), @EnergieAnnahmen.WiederaufheizenMinuten.ToString("0", de) min Wiederaufheizen abgezogen;
                 Hochrechnung mit @EnergieAnnahmen.ProduktionstageJeJahr.ToString("0", de) Produktionstagen je Maschine.
                 Strompreis @preis.ToString("0.00", de) €/kWh, Heizleistung @EnergieAnnahmen.HeizleistungSiegelKw.ToString("0", de) kW je Werkzeug – beides Annahmen.

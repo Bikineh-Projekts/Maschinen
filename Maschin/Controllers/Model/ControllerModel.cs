@@ -58,10 +58,10 @@ namespace MaschinenDataein.Controllers.Model
 
         private List<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem> MaschinenOptionen(FilterModelView filterModelView)
         {
-            var optionen = DropDownListHelper.GetMaschinen(_context, true);
+            var optionen = DropDownListHelper.GetMaschinen(_context, mitAlle: true);
 
             // Ein gespeicherter Filter kann noch auf eine nicht mehr aktive/dritte Demo-Maschine zeigen.
-            // In diesem Fall auf "Beide Maschinen" zurücksetzen und die Auswahl sichtbar markieren.
+            // In diesem Fall auf "Alle Maschinen" zurücksetzen und die Auswahl sichtbar markieren.
             var ausgewaehlt = filterModelView.MaschinenId.ToString();
             if (!optionen.Any(o => o.Value == ausgewaehlt))
             {

@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 namespace MaschinenDataein.Helper
 {
     /// <summary>
-    /// Berechnet die Analyse-Reiter für Abzug, Alarm, Störung und Zustand.
+    /// Berechnet die Analyse-Reiter für Alarm, Störung und Zustand.
     /// Gezählt und gruppiert wird in der Datenbank; nur Alarme (94 Bit-Spalten) und
     /// Zustandsdauern werden gestreamt im Speicher ausgewertet.
     /// </summary>
@@ -18,32 +18,49 @@ namespace MaschinenDataein.Helper
         /// <summary>Serienfarben in fester Reihenfolge (geprüft), danach neutral.</summary>
         private static string SerienFarbe(int i) => i < 8 ? $"viz-{i + 1}" : "viz-weitere";
 
-        // ── Zeitachse: bis 2 Tage je Stunde, sonst je Tag ────────────────────────
-        private sealed record Zeitachse(bool JeStunde, List<DateTime> Punkte, List<string> Beschriftungen)
+        // ── Zeitachse: bis 2 Tage je Stunde, bis 6 Wochen je Tag, bis 6 Monate je Woche, sonst je Monat ──
+        private enum Raster { Stunde, Tag, Woche, Monat }
+
+        private sealed record Zeitachse(Raster Raster, List<DateTime> Punkte, List<string> Beschriftungen)
         {
-            public int Index(DateTime t)
-            {
-                var schluessel = JeStunde ? new DateTime(t.Year, t.Month, t.Day, t.Hour, 0, 0) : t.Date;
-                return Punkte.BinarySearch(schluessel);
-            }
+            public int Index(DateTime t) => Punkte.BinarySearch(Anfang(Raster, t));
         }
+
+        private static DateTime Anfang(Raster r, DateTime t) => r switch
+        {
+            Raster.Stunde => new DateTime(t.Year, t.Month, t.Day, t.Hour, 0, 0),
+            Raster.Tag => t.Date,
+            Raster.Woche => t.Date.AddDays(-(((int)t.DayOfWeek + 6) % 7)),
+            _ => new DateTime(t.Year, t.Month, 1)
+        };
 
         private static Zeitachse BaueZeitachse(DateTime von, DateTime bis)
         {
             var start = von.Date;
             var ende = bis.Date.AddDays(1);
-            var jeStunde = (ende - start).TotalDays <= 2;
+            var tage = (ende - start).TotalDays;
+            var raster = tage <= 2 ? Raster.Stunde : tage <= 42 ? Raster.Tag : tage <= 185 ? Raster.Woche : Raster.Monat;
             var punkte = new List<DateTime>();
             var namen = new List<string>();
 
-            for (var t = start; t < ende; t = jeStunde ? t.AddHours(1) : t.AddDays(1))
+            for (var t = Anfang(raster, start); t < ende; t = raster switch
+                 {
+                     Raster.Stunde => t.AddHours(1),
+                     Raster.Tag => t.AddDays(1),
+                     Raster.Woche => t.AddDays(7),
+                     _ => t.AddMonths(1)
+                 })
             {
                 punkte.Add(t);
-                namen.Add(jeStunde
-                    ? ((ende - start).TotalDays > 1 ? t.ToString("dd.MM. HH:00", De) : t.ToString("HH:00", De))
-                    : t.ToString("dd.MM.", De));
+                namen.Add(raster switch
+                {
+                    Raster.Stunde => tage > 1 ? t.ToString("dd.MM. HH:00", De) : t.ToString("HH:00", De),
+                    Raster.Tag => t.ToString("dd.MM.", De),
+                    Raster.Woche => "KW " + ISOWeek.GetWeekOfYear(t),
+                    _ => t.ToString("MMM yy", De)
+                });
             }
-            return new Zeitachse(jeStunde, punkte, namen);
+            return new Zeitachse(raster, punkte, namen);
         }
 
         private static string ZeitraumText(DateTime von, DateTime bis) =>
@@ -51,78 +68,6 @@ namespace MaschinenDataein.Helper
 
         private static string Zahl(double wert, int stellen = 0) => wert.ToString("N" + stellen, De);
 
-        // ═════════════════════════════════════════════════════════════════════
-        // ABZUG
-        // ═════════════════════════════════════════════════════════════════════
-        public static async Task<AnalyseModel> AbzugAsync(MaschinenDbContext db, FilterModelView f, CancellationToken ct = default)
-        {
-            var aktiveMaschinenIds = DropDownListHelper.GetAktiveMaschinen(db).Select(m => m.Id).ToList();
-            var a = new AnalyseModel { Zeitraum = ZeitraumText(f.DatumVon, f.DatumBis) };
-            var daten = await db.Abzugsdaten.AsNoTracking()
-                .ImZeitraum(f.DatumVon, f.DatumBis).FuerAktiveMaschinen(f.MaschinenId, aktiveMaschinenIds)
-                .Select(x => new { x.Timestamp, x.MaschinenId, x.PRnummer, x.PackungenproAbzug, x.Abzuglaenge, Maschine = x.Maschine!.Bezeichnung })
-                .ToListAsync(ct);
-            if (daten.Count == 0) return a;
-
-            a.Kennzahlen.Add(new Kennzahl { Titel = "Datensätze", Wert = Zahl(daten.Count), Icon = "bi-database" });
-            a.Kennzahlen.Add(new Kennzahl { Titel = "Ø Packungen pro Abzug", Wert = Zahl(daten.Average(x => (double)x.PackungenproAbzug), 1), Icon = "bi-box-seam" });
-            a.Kennzahlen.Add(new Kennzahl { Titel = "Ø Abzuglänge", Wert = Zahl(daten.Average(x => x.Abzuglaenge / 10.0), 1) + " mm", Icon = "bi-rulers" });
-            a.Kennzahlen.Add(new Kennzahl
-            {
-                Titel = "Programme",
-                Wert = Zahl(daten.Select(x => (x.MaschinenId, x.PRnummer)).Distinct().Count()),
-                Hinweis = "unterschiedliche im Zeitraum",
-                Icon = "bi-list-ol"
-            });
-
-            // Abzuglänge im Verlauf – je Maschine eine Linie (Mittelwert je Zeitschritt)
-            var achse = BaueZeitachse(f.DatumVon, f.DatumBis);
-            var verlauf = new Diagramm
-            {
-                Titel = "Abzuglänge im Verlauf",
-                Hinweis = achse.JeStunde ? "Mittelwert je Stunde" : "Mittelwert je Tag",
-                Art = DiagrammArt.Linie, Einheit = "mm", Breit = true,
-                Beschriftungen = achse.Beschriftungen
-            };
-            var maschinen = daten.GroupBy(x => x.Maschine).OrderBy(g => g.Key).ToList();
-            for (int i = 0; i < maschinen.Count; i++)
-            {
-                var werte = new double?[achse.Punkte.Count];
-                foreach (var g in maschinen[i].GroupBy(x => achse.Index(x.Timestamp)).Where(g => g.Key >= 0))
-                    werte[g.Key] = Math.Round(g.Average(x => x.Abzuglaenge / 10.0), 1);
-                verlauf.Reihen.Add(new Reihe { Name = maschinen[i].Key, Farbe = SerienFarbe(i), Werte = werte.ToList() });
-            }
-            a.Diagramme.Add(verlauf);
-
-            // Ø Packungen pro Abzug je Programm
-            var programme = daten
-                .GroupBy(x => (x.MaschinenId, x.PRnummer, x.Maschine))
-                .Select(g => new
-                {
-                    Name = (LeerZuNull(ProgrammnamenHelper.GetName(g.Key.MaschinenId, g.Key.PRnummer)) ?? $"PR {g.Key.PRnummer}")
-                           + (maschinen.Count > 1 ? $" ({g.Key.Maschine})" : ""),
-                    Wert = Math.Round(g.Average(x => (double)x.PackungenproAbzug), 1)
-                })
-                .OrderByDescending(x => x.Wert).Take(12).ToList();
-            a.Diagramme.Add(new Diagramm
-            {
-                Titel = "Ø Packungen pro Abzug je Programm", Art = DiagrammArt.BalkenWaagrecht, Einheit = "Stück",
-                Beschriftungen = programme.Select(x => x.Name).ToList(),
-                Reihen = { new Reihe { Name = "Ø Packungen", Farbe = "viz-1", Werte = programme.Select(x => (double?)x.Wert).ToList() } }
-            });
-
-            // Abzüge je Maschine
-            a.Diagramme.Add(new Diagramm
-            {
-                Titel = "Datensätze je Maschine", Art = DiagrammArt.BalkenWaagrecht, Einheit = "Datensätze",
-                Beschriftungen = maschinen.Select(g => g.Key).ToList(),
-                Reihen = { new Reihe { Name = "Datensätze", Farbe = "viz-1", Werte = maschinen.Select(g => (double?)g.Count()).ToList() } }
-            });
-            return a;
-        }
-
-        // ═════════════════════════════════════════════════════════════════════
-        // ALARM
         // ═════════════════════════════════════════════════════════════════════
         public static async Task<AnalyseModel> AlarmAsync(MaschinenDbContext db, FilterModelView f, CancellationToken ct = default)
         {
@@ -308,7 +253,7 @@ namespace MaschinenDataein.Helper
         // ── Gemeinsame Bausteine ─────────────────────────────────────────────────
         private static Diagramm ZeitDiagramm(string titel, Zeitachse achse, int[] werte, string farbe, string name) => new()
         {
-            Titel = titel, Hinweis = achse.JeStunde ? "je Stunde" : "je Tag", Art = DiagrammArt.Saeulen, Einheit = name, Breit = true,
+            Titel = titel, Hinweis = achse.Raster switch { Raster.Stunde => "je Stunde", Raster.Tag => "je Tag", Raster.Woche => "je Woche", _ => "je Monat" }, Art = DiagrammArt.Saeulen, Einheit = name, Breit = true,
             Beschriftungen = achse.Beschriftungen,
             Reihen = { new Reihe { Name = name, Farbe = farbe, Werte = werte.Select(x => (double?)x).ToList() } }
         };

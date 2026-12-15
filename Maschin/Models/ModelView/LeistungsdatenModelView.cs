@@ -1,13 +1,11 @@
-﻿using MaschinenDataein.Models.Data;
-using System;
-using System.Linq;
+using MaschinenDataein.Models.Data;
 
 namespace MaschinenDataein.Models.ModelView
 {
     public class LeistungsdatenModelView  
     {
 
-        public LeistungsdatenModelView(MaschinenDbContext context, Leistungsdaten leistungsdaten)
+        public LeistungsdatenModelView(Leistungsdaten leistungsdaten)
         {
             Id = leistungsdaten.Id;
             Timestamp = leistungsdaten.Timestamp;

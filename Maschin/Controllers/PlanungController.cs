@@ -40,7 +40,7 @@ namespace MaschinenDataein.Controllers
 
             // Dieselbe Zwei-Maschinen-Auswahl wie im Leitstand verwenden.
             // So tauchen Seed-/Demo-Maschinen ohne Telemetrie nicht im Formular auf.
-            ViewBag.Maschinen = DropDownListHelper.GetMaschinen(_context);
+            ViewBag.Maschinen = DropDownListHelper.GetMaschinen(_context, mitAlle: false);
             ViewBag.Datum = tag.ToString("yyyy-MM-dd", Inv);
             ViewBag.MaschinenId = id;
 

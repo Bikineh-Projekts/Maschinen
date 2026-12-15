@@ -310,7 +310,16 @@ a { text-underline-offset: .18em; }
 .hauptnav a:hover { color: var(--md-text); }
 .hauptnav a[aria-current="page"] { color: var(--md-nav-aktiv); font-weight: 600; border-bottom-color: var(--md-nav-aktiv); }
 
-.kopf-werkzeuge { display: flex; align-items: center; margin-left: auto; }
+.kopf-werkzeuge { display: flex; align-items: center; gap: .4rem; margin-left: auto; }
+.einstellungen-knopf {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 1.95rem; height: 1.85rem;
+    color: var(--md-nav-text);
+    border: 1px solid var(--md-rand);
+    border-radius: var(--md-radius);
+    text-decoration: none;
+}
+.einstellungen-knopf:hover, .einstellungen-knopf[aria-current="page"] { color: var(--md-nav-aktiv); border-color: var(--md-nav-aktiv); }
 .thema-knopf {
     font-family: var(--md-schrift-eng);
     font-size: .85rem;
@@ -1510,3 +1519,18 @@ main table td.mono { white-space: nowrap; }
 @media (max-width: 767.98px) { .ev-raster { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 575.98px) { .sd-name { font-size: .55rem; } .hm-kopf { font-size: .5rem; } .stilldauer { gap: .2rem; } }
 .ev-raster.ev-einzeln { grid-template-columns: minmax(0, 1fr); max-width: 760px; }
+
+/* ==========================================================================
+   Einstellungen: Maschinen und Programme
+   ========================================================================== */
+.einstellungen-schloss { background: var(--md-flaeche); border: 1px solid var(--md-rand); border-radius: var(--md-radius); padding: .7rem 1rem; font-size: .9rem; }
+.einstellungen-formular { background: var(--md-flaeche); border: 1px solid var(--md-rand); border-radius: var(--md-radius); padding: .9rem 1.1rem; }
+.einstellungen-formular h3 { font-size: 1rem; margin: 0 0 .6rem !important; }
+.einstellungen-formular fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.einstellungen-felder { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: .6rem 1rem; align-items: end; }
+.einstellungen-felder label { display: flex; flex-direction: column; gap: .2rem; font-family: var(--md-schrift-eng); font-weight: 500; font-size: .85rem; color: var(--md-text-2); }
+.einstellungen-felder small { font-weight: 400; color: var(--md-text-3); font-size: .75rem; }
+.einstellungen-haken { flex-direction: row !important; align-items: center; gap: .4rem !important; padding-bottom: .45rem; }
+.einstellungen-reiter { display: flex; flex-wrap: wrap; gap: .3rem; }
+.einstellungen-reiter a { padding: .3rem .7rem; border: 1px solid var(--md-rand); border-radius: var(--md-radius); text-decoration: none; color: var(--md-text-2); font-size: .88rem; }
+.einstellungen-reiter a[aria-current="page"] { background: var(--tabellenkopf); border-color: var(--tabellenkopf); color: #fff; }

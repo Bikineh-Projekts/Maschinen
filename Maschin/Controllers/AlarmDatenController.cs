@@ -73,25 +73,5 @@ namespace MaschinenDataein.Controllers
 
             return View("Index", pageItems);
         }
-
-        // ─── HELPER: Aktive Alarme mit Klartext ──────────────────────
-        public static List<AlarmInfo> GetAktiveAlarme(Alarmdaten alarmdaten)
-        {
-            return alarmdaten.AktiveAlarmNummern()
-                .Select(i => new AlarmInfo
-                {
-                    Nummer = i,
-                    Beschreibung = AlarmnamenHelper.Alarmnamen.TryGetValue(i, out var name)
-                        ? name
-                        : $"Unbekannter Alarm {i}"
-                })
-                .ToList();
-        }
-
-        public class AlarmInfo
-        {
-            public int Nummer { get; set; }
-            public string Beschreibung { get; set; } = string.Empty;
-        }
     }
 }

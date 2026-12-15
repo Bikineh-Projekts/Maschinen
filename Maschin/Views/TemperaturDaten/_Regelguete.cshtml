@@ -22,7 +22,7 @@
             <div class="regelguete-reihe">
                 @foreach (var (titel, g) in new[] { ("Formwerkzeug", m.Form), ("Siegelwerkzeug", m.Siegel) })
                 {
-                    var kalt = g.AnteilKalt; var ziel = g.AnteilInToleranz5; var warm = g.AnteilWarm;
+                    var kalt = g.AnteilKalt; var ziel = g.AnteilImZiel; var warm = g.AnteilWarm;
                     <div class="ziel-karte @g.Ampel.ToString().ToLowerInvariant()">
                         <div class="ziel-kopf">
                             <span class="rg-titel">@titel</span>
@@ -63,9 +63,9 @@
                                     {
                                         <tr>
                                             <td class="fw-semibold">@p.Programm</td>
-                                            <td class="mono"><span class="cpk @p.Form.Ampel.ToString().ToLowerInvariant()">@Zahl(p.Form.AnteilInToleranz5, "0") %</span></td>
+                                            <td class="mono"><span class="cpk @p.Form.Ampel.ToString().ToLowerInvariant()">@Zahl(p.Form.AnteilImZiel, "0") %</span></td>
                                             <td class="mono">@Zahl(p.Form.Mu) ± @Zahl(p.Form.Sigma) °C</td>
-                                            <td class="mono"><span class="cpk @p.Siegel.Ampel.ToString().ToLowerInvariant()">@Zahl(p.Siegel.AnteilInToleranz5, "0") %</span></td>
+                                            <td class="mono"><span class="cpk @p.Siegel.Ampel.ToString().ToLowerInvariant()">@Zahl(p.Siegel.AnteilImZiel, "0") %</span></td>
                                             <td class="mono">@Zahl(p.Siegel.Mu) ± @Zahl(p.Siegel.Sigma) °C</td>
                                         </tr>
                                     }

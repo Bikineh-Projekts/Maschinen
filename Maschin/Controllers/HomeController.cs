@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using MaschinenDataein.Models;
 using MaschinenDataein.Models.Data;
 using MaschinenDataein.Models.ModelView;
@@ -19,18 +19,13 @@ namespace MaschinenDataein.Controllers
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         }
 
-        [HttpGet]
-        /// <summary>Stand des einmaligen Temperatur-Imports (Masterarbeit-Daten).</summary>
-        public IActionResult ImportStatus() => Content(MaschinenDataein.Helper.TemperaturImport.Status);
-
         public async Task<IActionResult> Index(CancellationToken ct)
         {
             var model = new DashboardModelView();
 
             try
             {
-                // Die Startseite soll genau die zwei zuletzt aktiven Maschinen zeigen.
-                // So erscheinen leere Demo-Stammdatensätze nicht als zusätzliche Maschine.
+                // Alle aktiven Maschinen (Einstellungen)
                 var maschinen = DropDownListHelper.GetAktiveMaschinen(_context);
                 var maschinenIds = maschinen.Select(m => m.Id).ToList();
 
@@ -86,10 +81,7 @@ namespace MaschinenDataein.Controllers
                     .Select(x => new { x.Timestamp, x.Packungszaeler, x.Maschinentakte })
                     .ToListAsync(ct);
 
-                // Packungszaeler und Maschinentakte sind Zählerstände, keine Ereigniswerte.
-                // Sie dürfen daher nicht über sämtliche Mess-Snapshots aufsummiert werden.
-                // Der letzte Stand vor Tagesbeginn hilft, Tagesgrenzen und Zähler-Resets korrekt
-                // zu behandeln. Bei einem Reset wird der neue Zählerstand als Delta gezählt.
+                // Zählerstände: Menge = Differenz zum vorherigen Stand (siehe Helper/Zaehler.cs)
                 var letzterStandVorTag = await _context.Leistungsdaten.AsNoTracking()
                     .Where(x => x.MaschinenId == id && x.Timestamp < tag)
                     .OrderByDescending(x => x.Timestamp).ThenByDescending(x => x.Id)
@@ -101,8 +93,8 @@ namespace MaschinenDataein.Controllers
 
                 foreach (var w in tagesWerte)
                 {
-                    var deltaPackungen = ZaehlerDelta(vorherPackungen, w.Packungszaeler);
-                    var deltaTakte = ZaehlerDelta(vorherTakte, w.Maschinentakte);
+                    var deltaPackungen = Zaehler.Delta(vorherPackungen, w.Packungszaeler);
+                    var deltaTakte = Zaehler.Delta(vorherTakte, w.Maschinentakte);
 
                     kachel.Packungen += deltaPackungen;
                     kachel.Takte += deltaTakte;
@@ -153,12 +145,11 @@ namespace MaschinenDataein.Controllers
 
             if (temperatur != null)
             {
-                // REGEL (siehe SiteHelper): NUR Isstemp2 ÷ 10, alle anderen unverändert
-                // Ungültige Rohwerte (Fühler liefert nicht = 10000) werden nicht angezeigt
-                kachel.Soll1 = SiteHelper.SollGueltig(temperatur.Solltemp1) ? SiteHelper.Temperatur(temperatur.Solltemp1) : null;
-                kachel.Ist1 = SiteHelper.IstGueltig(temperatur.Isstemp1) ? SiteHelper.Temperatur(temperatur.Isstemp1) : null;
-                kachel.Soll2 = SiteHelper.SollGueltig(temperatur.Solltemp2) ? SiteHelper.Temperatur(temperatur.Solltemp2) : null;
-                kachel.Ist2 = SiteHelper.IstGueltig(temperatur.Isstemp2) ? SiteHelper.Isstemp2(temperatur.Isstemp2) : null;      // ÷ 10
+                // Ungültige Rohwerte (Fühler liefert nicht = 10000) werden nicht angezeigt (siehe SiteHelper)
+                kachel.Soll1 = SiteHelper.SollGueltig(temperatur.Solltemp1) ? SiteHelper.Grad(temperatur.Solltemp1) : null;
+                kachel.Ist1 = SiteHelper.IstGueltig(temperatur.Isstemp1) ? SiteHelper.Grad(temperatur.Isstemp1) : null;
+                kachel.Soll2 = SiteHelper.SollGueltig(temperatur.Solltemp2) ? SiteHelper.Grad(temperatur.Solltemp2) : null;
+                kachel.Ist2 = SiteHelper.IstGueltig(temperatur.Isstemp2) ? SiteHelper.Grad(temperatur.Isstemp2) : null;
             }
 
             kachel.Stand = new DateTime?[] { leistung?.Timestamp, alarm?.Timestamp, zustand?.Timestamp, stoerung?.Timestamp, temperatur?.Timestamp }
@@ -168,20 +159,6 @@ namespace MaschinenDataein.Controllers
 
             BestimmeStatus(kachel, alarm, echteStoerung ? stoerung : null);
             return kachel;
-        }
-
-        /// <summary>
-        /// Differenz zweier SPS-Zählerstände. Wenn der neue Wert kleiner ist, wurde
-        /// der Zähler vermutlich zurückgesetzt; der neue Stand ist dann die Menge seit Reset.
-        /// Wenn es keinen Vorwert gibt, kann nur der aktuelle Stand als Näherung dienen.
-        /// </summary>
-        private static long ZaehlerDelta(int? vorher, int aktuell)
-        {
-            var neu = Math.Max(0, aktuell);
-            if (!vorher.HasValue) return neu;
-
-            var alt = Math.Max(0, vorher.Value);
-            return neu >= alt ? (long)neu - alt : neu;
         }
 
         /// <summary>
@@ -303,11 +280,6 @@ namespace MaschinenDataein.Controllers
         }
 
         private static string? LeerZuNull(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
-
-        public IActionResult Privacy()
-        {
-            return View();
-        }
 
         [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
         public IActionResult Error()

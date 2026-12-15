@@ -1,4 +1,4 @@
-﻿using MaschinenDataein.Helper;
+using MaschinenDataein.Helper;
 using MaschinenDataein.Models;
 using Microsoft.EntityFrameworkCore;
 
@@ -10,8 +10,9 @@ builder.Services.AddControllersWithViews();
 var connectionString = DatenbankHelper.LeseConnectionString(builder.Configuration);
 var istEntwicklung = builder.Environment.IsDevelopment();
 
-// Einmaliger Import der Temperaturdaten aus der Masterarbeit (läuft im Hintergrund, nur wenn die Tabelle fast leer ist)
-builder.Services.AddHostedService<MaschinenDataein.Helper.TemperaturImport>();
+// Einmaliger Import der Temperaturdaten aus der Masterarbeit (abschaltbar: Masterarbeit:TemperaturImport = false)
+if (builder.Configuration.GetValue("Masterarbeit:TemperaturImport", true))
+    builder.Services.AddHostedService<TemperaturImport>();
 
 builder.Services.AddDbContext<MaschinenDbContext>(options =>
     options.UseNpgsql(connectionString, npgsql =>
@@ -34,7 +35,7 @@ builder.Services.AddSession(options =>
 
 var app = builder.Build();
 
-// ── Verbindung beim Start prüfen: klare Meldung statt Fehler beim ersten Seitenaufruf ──
+// ── Beim Start: Verbindung prüfen, fehlende Tabellen anlegen (Datenbank/Schema.sql), Programmnamen laden ──
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<MaschinenDbContext>();
@@ -42,8 +43,8 @@ using (var scope = app.Services.CreateScope())
 
     try
     {
-        await db.Database.OpenConnectionAsync();
-        await db.Database.CloseConnectionAsync();
+        await DatenbankSchema.AktualisierenAsync(db, app.Environment.ContentRootPath, app.Logger);
+        ProgrammnamenHelper.Laden(db);
         app.Logger.LogInformation("PostgreSQL-Verbindung OK ({Ziel})", ziel);
     }
     catch (Exception ex)
